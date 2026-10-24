@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2458"/><stop offset=".6" stop-color="#3a3f95"/><stop offset="1" stop-color="#7a69c2"/></linearGradient>
+    <radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#c8f8ff" stop-opacity=".75"/><stop offset="1" stop-color="#c8f8ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ff3ff"/><stop offset="1" stop-color="#b48cff"/></linearGradient>
+    <clipPath id="cc"><polygon points="256,92 362,188 362,330 256,426 150,330 150,188"/></clipPath>
+  </defs>
+  <rect id="bgr" width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g fill="#fff"><circle cx="92" cy="96" r="5"/><circle cx="420" cy="80" r="4"/><circle cx="440" cy="300" r="3.5"/><circle cx="70" cy="330" r="3.5"/><circle cx="130" cy="430" r="3"/><circle cx="400" cy="440" r="4"/></g>
+  <circle cx="256" cy="262" r="200" fill="url(#halo)"/>
+  <polygon points="256,92 362,188 362,330 256,426 150,330 150,188" fill="#eef6ff" fill-opacity=".5"/>
+  <g clip-path="url(#cc)"><rect x="140" y="230" width="240" height="210" fill="url(#cf)"/><path d="M140 230 q30 -12 60 0 t60 0 t60 0 t60 0" fill="none" stroke="#fff" stroke-width="6" opacity=".8"/></g>
+  <path d="M150 188 L256 230 L362 188 M256 230 L256 426 M150 330 L256 230 L362 330 M256 92 L256 230" fill="none" stroke="#fff" stroke-width="5" opacity=".55"/>
+  <polygon points="256,92 362,188 362,330 256,426 150,330 150,188" fill="none" stroke="#2c3a66" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M178 200 L174 290" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".85"/>
+  <g transform="translate(372 128)" stroke-linecap="round" fill="none">
+    <g stroke="#2c3a66" stroke-width="16"><path d="M0 -54V54M-47 -27L47 27M-47 27L47 -27M0 -32L-16 -46M0 -32L16 -46M0 32L-16 46M0 32L16 46"/></g>
+    <g stroke="#ffffff" stroke-width="8"><path d="M0 -54V54M-47 -27L47 27M-47 27L47 -27M0 -32L-16 -46M0 -32L16 -46M0 32L-16 46M0 32L16 46"/></g>
+  </g>
+</svg>

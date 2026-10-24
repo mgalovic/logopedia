@@ -1,0 +1,70 @@
+# Developer notes
+
+Plain ES modules, no build step, no dependencies. Serve the folder over HTTP(S) (e.g. `python3 -m http.server`).
+
+## Files
+
+| File | Role |
+|---|---|
+| `index.html`, `css/app.css` | Shell, theme tokens, shared classes |
+| `js/main.js` | Boot, router between screens |
+| `js/content.js` | Sounds, steps, words, syllables, sentences, rewards |
+| `js/state.js` | Persistent state (localStorage), progression rules |
+| `js/db.js` | IndexedDB for voice recordings |
+| `js/audio.js` | Web Audio, sfx, synthetic model sounds, TTS (`speak`), `playModel`, recording |
+| `js/mic.js` | Microphone as controller (level / active / onset). Never judges correctness |
+| `js/ui.js` | `h()`, `frag()`, `tap()`, `hold()`, `burst()`, `flyTo()`, `judgeBar()`, `holdPad()`, `createMirror()`, `css()` |
+| `js/art.js` | SVG art generators (characters, palace, scenery) |
+| `js/session.js` | Builds and runs the daily adventure, creates the game `ctx` |
+| `js/games/*.js` | Mini-games, registered in `js/games/index.js` |
+| `js/screens/*.js` | Home, setup, grown-up area, wardrobe, album, courtyard |
+
+## Art API (`js/art.js`)
+
+Every function returns an **SVG string** with `width="100%" height="100%"` and a `viewBox`, so it fills its container. Gradient/filter ids are unique per call.
+
+```js
+princess({ pose: 'stand' | 'wave' | 'cast' })   // viewBox 0 0 200 300
+avatar(cfg = state.profile.avatar, { pose })     // viewBox 0 0 200 300; cfg = { hair, style, dress, cape, crown } ids from WARDROBE
+friend(id, { mood: 'happy' | 'wow' | 'sleepy' }) // viewBox 0 0 200 200
+   // ids: clock, door, icicle, bee, snowman, aurora, bullfinch, reindeer, frost
+palace(level)                                    // viewBox 0 0 800 500, transparent background, pieces 0..14 cumulative
+backdrop()                                       // viewBox 0 0 1600 1000, preserveAspectRatio="xMidYMid slice"
+crystal(fill)                                    // viewBox 0 0 120 160, fill 0..1
+mouth({ teeth: 'closed' | 'open', tongue: 'up' | 'out' }) // viewBox 0 0 300 200 – tongue cue
+flakeIcon()                                      // viewBox 0 0 64 64
+iceBlock()                                       // viewBox 0 0 200 200, translucent
+```
+
+## Game contract (`js/games/<id>.js`)
+
+```js
+export default {
+  id: 'cage', kind: 'warmup' | 'listen' | 'speak', title: 'Včielka v ľadovom zámku',
+  async play(ctx) { /* ... */ return { n, ok }; },
+};
+```
+
+`ctx` (created by `session.js`):
+
+| Member | Meaning |
+|---|---|
+| `stage` | Empty element filling the game area (`position:relative; overflow:hidden`). Build everything inside. |
+| `sound`, `info` | Active sound id (`'s'`) and `SOUNDS[sound]` |
+| `step` | Ladder step 1–8 for this sound |
+| `mode` | `'together'` or `'alone'` |
+| `trials` | Suggested number of trials |
+| `items` | Pre-selected items (sound / syllables / words / sentences) for speak games |
+| `modelFirst` | Words: play the model before the child names the picture |
+| `say(text)` | Princess speaks (TTS + caption). Promise |
+| `model(item, {variant})` | Plays the model: mum's recording > synthetic sound > TTS. `variant:'lisp'` only for sounds or recorded lisp versions |
+| `judge()` | Shows the adult bar. Resolves `'yes'`, `'again'` or `'cancel'`. In `alone` mode resolves `'yes'` |
+| `attempt(item, ok)` | Logs a speaking attempt (counts for progression) |
+| `listen(item, ok)` | Logs a listening answer |
+| `reward(fromEl, n)` | Snowflakes fly into the crystal and are added to the score. Promise |
+| `praise()`, `again()` | Spoken praise / friendly retry with sound effect |
+| `mic` | `start()`, `live`, `subscribe(fn)` → `fn({ level, active, onset, heldMs })` |
+| `holdPad(onChange)` | Fallback “hold while you make the sound” pad when the mic is not live |
+| `signal.aborted` | True once the adult left the session – stop after the next `await` |
+
+Rules: no reading required for the child (speak everything with `ctx.say`), big touch targets (≥ 90 px), no negative sounds, the adult always decides correctness in speaking games.

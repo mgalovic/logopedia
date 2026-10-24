@@ -1,0 +1,20 @@
+# Ľadové kráľovstvo
+
+A playful home-practice web app for Slovak speech sounds (s, z, c, š, ž, č, t, ť), for preschool children who practise **together with an adult**. In a snowy kingdom, every sound is a magic spell. Daily practice of 5–10 minutes fills a magic crystal and makes an ice palace grow.
+
+**Play:** https://mgalovic.github.io/logopedia/ (on iPad/iPhone: Share → *Add to Home Screen* for full-screen offline use).
+
+## Principles
+
+- **The adult judges correctness**, the app never does. The adult taps ✨ *Áno!* or ↺ *Ešte raz*. The microphone only animates the games (how long or how often a sound is made), and the camera is only a mirror.
+- **Practising the sound** in a classic hierarchy: sound in the “cage” (teeth closed), sound alone, syllables, words (start, end, middle), sentences, free naming. Tongue exercises serve as a short warm-up. Listening games train telling correct from lisped sounds.
+- **Short and daily**, with rewards for practice (snowflakes, palace pieces, wardrobe, album, courtyard decorations) and no loss mechanics.
+- **Private by design.** No accounts, no analytics, no server. Progress and voice recordings stay on the device.
+
+This app supports, but does not replace, a speech and language therapist. Discuss sound order, tongue placement and word lists with your therapist.
+
+## Development
+
+No build step and no dependencies. Serve the folder over HTTP, e.g. `python3 -m http.server 8000`, and open `http://localhost:8000`. See [DEV.md](DEV.md) for the architecture and the game contract, and `dev/harness.html` to run a single mini-game.
+
+Characters and world are original works. They are not affiliated with any film or franchise.
