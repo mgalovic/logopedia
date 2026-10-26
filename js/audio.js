@@ -187,26 +187,56 @@ export function stopSpeaking() {
 }
 
 // ---------- recordings ----------
-export async function playBlob(blob, { echo = false } = {}) {
+// Phone/iPad microphones record very quietly. Every recording is therefore trimmed
+// (silence before/after) and normalised to a common loudness when it is played.
+export function analyseBuffer(buf) {
+  const d = buf.getChannelData(0);
+  const sr = buf.sampleRate;
+  let peak = 0;
+  for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; }
+  if (peak < 1e-4) return { start: 0, dur: buf.duration, gain: 1 };
+  const thr = peak * 0.06;
+  let a = 0, b = d.length - 1;
+  while (a < d.length && Math.abs(d[a]) < thr) a++;
+  while (b > a && Math.abs(d[b]) < thr) b--;
+  const pad = Math.round(sr * 0.08);
+  a = Math.max(0, a - pad); b = Math.min(d.length, b + pad);
+  let sum = 0;
+  for (let i = a; i < b; i++) sum += d[i] * d[i];
+  const rms = Math.sqrt(sum / Math.max(1, b - a));
+  const gain = Math.max(1, Math.min(0.16 / rms, 0.97 / peak, 40));
+  return { start: a / sr, dur: (b - a) / sr, gain };
+}
+
+async function playBuffer(buf, info, { echo = false } = {}) {
   const a = ac();
+  const src = a.createBufferSource(); src.buffer = buf;
+  const g = a.createGain(); g.gain.value = info.gain;
+  src.connect(g).connect(out());
+  let tail = 0;
+  if (echo) {
+    const d = a.createDelay(1); d.delayTime.value = 0.28;
+    const fb = a.createGain(); fb.gain.value = 0.38;
+    const wet = a.createGain(); wet.gain.value = 0.5;
+    g.connect(d); d.connect(fb).connect(d); d.connect(wet).connect(out());
+    tail = 1200;
+  }
+  src.start(0, info.start, info.dur);
+  await sleep(info.dur * 1000 + tail + 50);
+  return true;
+}
+
+const decode = (ab) => new Promise((resolve, reject) => {
+  const p = ac().decodeAudioData(ab, resolve, reject);
+  if (p && p.then) p.then(resolve, reject);
+});
+
+export async function playBlob(blob, { echo = false } = {}) {
   try {
-    const buf = await a.decodeAudioData(await blob.arrayBuffer());
-    const src = a.createBufferSource(); src.buffer = buf;
-    const g = a.createGain(); g.gain.value = 1.0;
-    src.connect(g).connect(out());
-    let tail = 0;
-    if (echo) {
-      const d = a.createDelay(1); d.delayTime.value = 0.28;
-      const fb = a.createGain(); fb.gain.value = 0.38;
-      const wet = a.createGain(); wet.gain.value = 0.5;
-      g.connect(d); d.connect(fb).connect(d); d.connect(wet).connect(out());
-      tail = 1200;
-    }
-    src.start();
-    await sleep(buf.duration * 1000 + tail + 50);
-    return true;
+    const buf = await decode(await blob.arrayBuffer());
+    return playBuffer(buf, analyseBuffer(buf), { echo });
   } catch {
-    // fallback: <audio> element
+    // fallback: <audio> element (no normalisation possible above volume 1)
     return new Promise((resolve) => {
       const el = new Audio(URL.createObjectURL(blob));
       el.onended = () => resolve(true); el.onerror = () => resolve(false);
@@ -215,20 +245,57 @@ export async function playBlob(blob, { echo = false } = {}) {
   }
 }
 
-// Play the model for an item: mum's recording > synthetic sound > TTS.
+// Published recordings: made once in the recording studio (tools/studio.mjs) and shipped
+// with the website in audio/, so every device gets them. List: audio/manifest.json
+let published = {};
+export async function loadPublished() {
+  try {
+    const r = await fetch('audio/manifest.json', { cache: 'no-cache' });
+    if (r.ok) published = (await r.json()).items || {};
+  } catch { /* offline and never cached: synthetic sounds are used */ }
+  return published;
+}
+export const hasPublished = (key) => !!published[key];
+export const publishedUrl = (key) => (published[key] ? 'audio/' + published[key] : null);
+
+const pubCache = new Map(); // url -> Promise<{ buf, info }>
+function loadPublishedBuffer(url) {
+  if (!pubCache.has(url)) {
+    pubCache.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(decode).then((buf) => ({ buf, info: analyseBuffer(buf) }))
+      .catch((e) => { pubCache.delete(url); throw e; }));
+  }
+  return pubCache.get(url);
+}
+export async function playPublished(key, opts) {
+  const url = publishedUrl(key);
+  if (!url) return false;
+  try { const { buf, info } = await loadPublishedBuffer(url); return playBuffer(buf, info, opts); } catch { return false; }
+}
+// Download all published recordings in the background so they also work offline (service worker caches them)
+export async function prefetchPublished() {
+  for (const f of Object.values(published)) {
+    if (!navigator.onLine) return;
+    try { await fetch('audio/' + f); } catch { return; }
+    await sleep(60);
+  }
+}
+
+// Play the model for an item: recording on this device > published recording > synthetic sound > TTS.
 // variant 'lisp' only exists as recording or synthetic sound. Returns false if nothing could play.
 export async function playModel(item, { variant = 'ok' } = {}) {
   const key = item.id + (variant === 'lisp' ? ':lisp' : '');
   if (hasRec(key)) {
     const b = await getRec(key);
-    if (b) return playBlob(b);
+    if (b && await playBlob(b)) return true;
   }
+  if (hasPublished(key) && await playPublished(key)) return true;
   if (item.type === 'sound') { await playSound(item.sound, variant); return true; }
   if (variant === 'lisp') return false;
   await speak(item.text, { rate: item.type === 'syll' ? 0.75 : 0.85 });
   return true;
 }
-export const hasLispModel = (item) => item.type === 'sound' || hasRec(item.id + ':lisp');
+export const hasLispModel = (item) => item.type === 'sound' || hasRec(item.id + ':lisp') || hasPublished(item.id + ':lisp');
 
 function recorderMime() {
   const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];

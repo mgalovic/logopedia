@@ -2,7 +2,7 @@
 import { h, frag, tap } from './ui.js';
 import { state } from './state.js';
 import { initDB } from './db.js';
-import { unlockAudio } from './audio.js';
+import { unlockAudio, loadPublished, prefetchPublished } from './audio.js';
 import * as art from './art.js';
 import { backdrop, snowfall } from './screens/common.js';
 import * as home from './screens/home.js';
@@ -41,7 +41,9 @@ function splash() {
 
 async function boot() {
   if (location.search.includes('dev')) window.__go = go; // test hook
-  await Promise.race([initDB(), new Promise((r) => setTimeout(r, 1500))]); // never block start-up
+  const pub = loadPublished();
+  await Promise.race([Promise.all([initDB(), pub]), new Promise((r) => setTimeout(r, 1500))]); // never block start-up
+  pub.then(() => setTimeout(prefetchPublished, 4000));
   splash();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -68,3 +68,9 @@ export default {
 | `signal.aborted` | True once the adult left the session – stop after the next `await` |
 
 Rules: no reading required for the child (speak everything with `ctx.say`), big touch targets (≥ 90 px), no negative sounds, the adult always decides correctness in speaking games.
+
+## Recording studio (model voices for all devices)
+
+Double-click `tools/studio.command` (or run `node tools/studio.mjs`). It opens `http://localhost:8777/studio/`, a local page listing every sound, syllable, word and sentence. Space starts and stops a recording. Each take is trimmed, loudness-normalised, converted to AAC with macOS `afconvert`, saved as `audio/rec/<key>.<hash>.m4a` and listed in `audio/manifest.json`. Lossless WAV masters go to `private/recordings-wav/` (git-ignored). **Zverejniť na web** commits only `audio/` and pushes it.
+
+Playback priority in the app: recording made on this device (IndexedDB) > published recording (`audio/`) > synthetic sound / TTS. All recordings are trimmed and normalised at playback (`analyseBuffer` in `js/audio.js`).

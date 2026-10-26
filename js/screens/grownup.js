@@ -2,7 +2,7 @@
 import { h, tap, toast } from '../ui.js';
 import { SOUNDS, SOUND_ORDER, STEPS, SYLLABLES, WORDS, SENTENCES, soundItem, MAX_STEP } from '../content.js';
 import { state, save, setStep, replaceState, resetState, weekDoneCount } from '../state.js';
-import { speak, voices, refreshVoice, hasSlovakVoice, playModel, startRecorder, playBlob, unlockAudio } from '../audio.js';
+import { speak, voices, refreshVoice, hasSlovakVoice, playModel, startRecorder, playBlob, unlockAudio, hasPublished } from '../audio.js';
 import { mic } from '../mic.js';
 import { putRec, getRec, delRec, hasRec } from '../db.js';
 
@@ -146,6 +146,7 @@ function recordings(main, redraw) {
     h('h3', {}, 'Nahrávky vzorov'),
     h('p', {}, 'Ťuknite na ● – nahrávanie začne, ďalším ťuknutím skončí. ▶ prehrá, 🗑 zmaže. Nahrávky majú prednosť pred syntetickým hlasom a zostávajú len v tomto zariadení.'),
     h('p', { class: 'small' }, '„Šušlavo“ = zámerne nesprávne (jazýček medzi zúbkami). Používa sa len v počúvacej hre „Ktoré kúzlo je pravé?“.'),
+    h('p', { class: 'small' }, 'Modré ● = zverejnená nahrávka zo štúdia (platí pre všetky zariadenia). Zelené ● = nahrávka v tomto zariadení – má prednosť. Najlepšie je nahrávať raz v štúdiu na počítači (pozri Pomoc).'),
     chips));
 
   let active = null; // { key, rec, btn }
@@ -162,7 +163,8 @@ function recordings(main, redraw) {
     const r = h('div', { class: 'rec-row' }, h('span', { class: 'emo' }, emoji || ''), h('span', { class: 'lbl' }, label));
     const slot = (key, title) => {
       const has = hasRec(key);
-      const recB = h('button', { class: has ? 'has' : '', title: `Nahrať ${title}` }, '●');
+      const pub = hasPublished(key);
+      const recB = h('button', { class: has ? 'has' : pub ? 'pub' : '', title: `Nahrať ${title}` }, '●');
       const play = h('button', { title: 'Prehrať' }, '▶');
       const del = h('button', { title: 'Zmazať' }, '🗑');
       tap(recB, async () => {
@@ -175,8 +177,7 @@ function recordings(main, redraw) {
       }, { sound: false });
       tap(play, async () => {
         unlockAudio();
-        const b = await getRec(key);
-        if (b) playBlob(b); else playModel(item, { variant: key.endsWith(':lisp') ? 'lisp' : 'ok' });
+        playModel(item, { variant: key.endsWith(':lisp') ? 'lisp' : 'ok' });
       }, { sound: false });
       tap(del, async () => { if (hasRec(key)) { await delRec(key); redraw(); } }, { sound: false });
       const box = h('span', { style: { display: 'inline-flex', gap: '6px', alignItems: 'center' } }, h('span', { class: 'sub' }, title), recB, play);
@@ -252,8 +253,11 @@ function help(main) {
       p('✨ Áno – jazýček zostal za hornými zúbkami a zvuk bol ostrý. ↺ Ešte raz – jazýček vykukol alebo zvuk bol šušlavý. Pri pochybnostiach radšej „Ešte raz“.'),
       p('Chváľte snahu, nie dokonalosť. Hru kedykoľvek ukončíte podržaním ✕ vľavo hore. Zrkadlo 🪞 ukáže tvár – dieťa vidí, či jazýček zostáva vnútri.')),
     h('div', { class: 'box' }, h('h3', {}, 'Stupne'), ...STEPS.map((s) => h('p', {}, h('b', {}, `${s.n}. ${s.label}: `), s.hint))),
+    h('div', { class: 'box' }, h('h3', {}, 'Nahrávacie štúdio (na počítači)'),
+      p('Vzory sa najlepšie nahrajú raz na počítači v nahrávacom štúdiu (súbor tools/studio.command v priečinku aplikácie). Po kliknutí na „Zverejniť na web“ ich dostanú všetky zariadenia automaticky.'),
+      p('Nahrávky sa pri prehrávaní automaticky orežú (ticho na začiatku a na konci) a zosilnia na rovnakú hlasitosť.')),
     h('div', { class: 'box' }, h('h3', {}, 'Súkromie'),
-      p('Žiadne účty, žiadna analytika. Mikrofón a kamera fungujú len počas hry a nič neodosielajú. Nahrávky a pokrok sú uložené iba v tomto zariadení.')),
+      p('Žiadne účty, žiadna analytika. Mikrofón a kamera fungujú len počas hry a nič neodosielajú. Pokrok a nahrávky urobené v tomto zariadení zostávajú len v ňom. Vzory nahraté v štúdiu sú po zverejnení súčasťou webu – sú verejne dostupné.')),
     h('div', { class: 'box' }, h('h3', {}, 'Dôležité'),
       p('Aplikácia nenahrádza logopéda. Poradie hlások, polohu jazyka a zoznamy slov konzultujte s vašou logopédkou.')),
   );

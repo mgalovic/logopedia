@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nahrávacie štúdio</title>
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <header>
+    <div class="title">
+      <h1>🎙️ Nahrávacie štúdio</h1>
+      <span id="total" class="muted"></span>
+    </div>
+    <div class="meter" title="Hlasitosť mikrofónu"><b id="level"></b></div>
+    <label class="auto"><input type="checkbox" id="autonext" checked> po nahratí ďalší riadok</label>
+    <button id="publish" class="primary">⬆ Zverejniť na web</button>
+  </header>
+  <nav id="tabs"></nav>
+  <section class="help" id="help">
+    <b>Ako nahrávať:</b> vyberte riadok (klik alebo šípky ↑ ↓) · <kbd>medzerník</kbd> = začať nahrávať, <kbd>medzerník</kbd> znova = stop.
+    Nahrávka sa sama oreže, zosilní, uloží a prehrá. Nepáči sa? Stlačte <kbd>↑</kbd> a nahrajte znova.
+    <kbd>P</kbd> = prehrať · <kbd>Delete</kbd> 2× = zmazať.
+    Tip: tichá miestnosť, 20–30 cm od mikrofónu, prirodzené tempo.
+    Nahrávky sa ukladajú do priečinka aplikácie; na web (pre všetky zariadenia) idú až po kliknutí na <b>Zverejniť</b>.
+  </section>
+  <main id="list"></main>
+  <pre id="log" hidden></pre>
+  <script type="module" src="studio.js"></script>
+</body>
+</html>
