@@ -69,6 +69,13 @@ export default {
 
 Rules: no reading required for the child (speak everything with `ctx.say`), big touch targets (≥ 90 px), no negative sounds, the adult always decides correctness in speaking games.
 
+## Progression (`js/state.js`)
+
+- **Steps:** up after 2 practice days with ≥ 6 attempts and ≥ 80 % ✓, down after 2 days below 50 %. Passing step 8 the same way marks the sound as mastered (`progress[k].mastered = date`).
+- **Next sound:** `ensureNextSound()` switches on the next sound of `SOUND_ORDER` once every active, not-mastered sound has reached `NEXT_SOUND_AT` (step 4). It runs after a step up or mastery, once as a migration on existing devices, and can be turned off in the grown-up settings (`settings.autoNext`). It only ever adds sounds.
+- **Day's sound:** `pickFocus()` picks the least recently practised sound still being learnt (`lastFocus`); mastered sounds come back about once in `REVIEW_EVERY` (5) practice days.
+- **Saved data:** `KEY` and `v: 1` never change. New fields are merged in by `load()`. Migrations run once (`state.flags`) and first store a copy of the saved progress under `<KEY>-backup-2026-11`; unreadable data is kept under `<KEY>-rescue-<time>`.
+
 ## Recording studio (model voices for all devices)
 
 Double-click `tools/studio.command` (or run `node tools/studio.mjs`). It opens `http://localhost:8777/studio/`, a local page listing every sound, syllable, word and sentence. Space starts and stops a recording. Each take is trimmed, loudness-normalised, converted to AAC with macOS `afconvert`, saved as `audio/rec/<key>.<hash>.m4a` and listed in `audio/manifest.json`. Lossless WAV masters go to `private/recordings-wav/` (git-ignored). **Zverejniť na web** commits only `audio/` and pushes it.

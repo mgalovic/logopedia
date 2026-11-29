@@ -7,6 +7,12 @@ let stream = null, analyser = null, raf = 0, buf = null, inflight = null;
 let floor = 0.008, active = false, prev = 0, lastOnset = 0, activeSince = 0;
 const listeners = new Set();
 
+// "Sound on" thresholds (RMS of the raw signal). With auto gain off the iPad delivers a quiet signal: a child's normal
+// "sss" or "t" sits well below 0.01, the minimum used until Nov 2026, which made children shout. 0.002 is 5x more sensitive.
+// The settings slider divides it further. NOISE_RATIO keeps the threshold above the room's noise whatever the slider says.
+const MIN_THR = 0.002;
+const NOISE_RATIO = 2.5;
+
 export const mic = {
   get supported() { return !!navigator.mediaDevices?.getUserMedia && state.settings.mic; },
   get live() { return !!stream; },
@@ -68,14 +74,18 @@ function loop() {
   for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
   const rms = Math.sqrt(sum / buf.length);
 
-  // adaptive noise floor: falls fast, rises slowly
-  floor = rms < floor ? floor * 0.9 + rms * 0.1 : floor * 0.998 + rms * 0.002;
   const sens = state.settings.micSensitivity || 1;
-  const thr = Math.max(0.01, floor * 3) / sens;
+  const ratio = Math.min(4, Math.max(1.8, NOISE_RATIO / sens));
+  const thr = Math.max(MIN_THR / sens, floor * ratio);
 
   const now = performance.now();
   if (!active && rms > thr) { active = true; activeSince = now; }
-  else if (active && rms < thr * 0.6) active = false;
+  else if (active && rms < Math.max(thr * 0.6, floor * 1.6)) active = false;
+
+  // adaptive noise floor: falls fast, rises slowly. It does not creep up while a sound is held
+  // (a long "sss" would otherwise lift the threshold until the sound drops out), unless "on" lasts suspiciously long.
+  if (rms < floor) floor = floor * 0.9 + rms * 0.1;
+  else if (!active || now - activeSince > 8000) floor = floor * 0.998 + rms * 0.002;
 
   let onset = false;
   if (rms > thr * 1.5 && prev < thr * 1.1 && now - lastOnset > 130) { onset = true; lastOnset = now; }

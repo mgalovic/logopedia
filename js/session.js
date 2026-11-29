@@ -6,7 +6,7 @@ import {
   SOUNDS, STEPS, SYLLABLES, WORDS, SENTENCES, STEP_POS, wordsFor, soundItem,
   PALACE_PIECES, MISSIONS, PRAISE, AGAIN,
 } from './content.js';
-import { state, save, today, logAttempt, addFlakes, completeDay, recordStepResult, lastAccuracy } from './state.js';
+import { state, save, today, logAttempt, addFlakes, completeDay, recordStepResult, lastAccuracy, pickFocus, markFocus } from './state.js';
 import { speak, stopSpeaking, onSpeak, playModel, sfx } from './audio.js';
 import { mic } from './mic.js';
 import { backdrop, snowfall, artBox, FRIEND_OF } from './screens/common.js';
@@ -17,6 +17,7 @@ const SIBILANT = new Set(['s', 'z', 'c', 'š', 'ž', 'č']);
 const TRIALS = { cage: 6, sustain: 6, bursts: 6, syllables: 8, frozen: 8, echo: 5, sentences: 5, village: 10 };
 
 const dayIndex = () => Object.keys(state.days).length;
+const isMastered = (k) => !!state.progress[k]?.mastered;
 
 function mainSpeakGame(sound, step) {
   if (step === 1) return SIBILANT.has(sound) ? 'cage' : 'bursts';
@@ -70,7 +71,7 @@ export function buildSession() {
   const s = state.settings;
   const active = s.activeSounds.length ? s.activeSounds : ['t'];
   const di = dayIndex();
-  const sound = active[di % active.length];
+  const sound = pickFocus(active);
   const step = state.progress[sound].step;
   const st = [];
   const listenGame = step <= 2 ? 'realspell' : pick(step >= 4 ? ['realspell', 'sort', 'position'] : ['realspell', 'sort']);
@@ -89,7 +90,8 @@ export function buildSession() {
       st.push({ kind: 'speak', game: sec.game, sound, step: sec.step, trials: 5, review: sec.step !== step });
     }
     if (s.sessionLength >= 5) {
-      const other = active.find((k) => k !== sound);
+      const others = active.filter((k) => k !== sound);
+      const other = others.find((k) => !isMastered(k)) ?? others[0];
       if (other) {
         const os = state.progress[other].step;
         st.push({ kind: 'speak', game: mainSpeakGame(other, os), sound: other, step: os });
@@ -233,18 +235,31 @@ export function render(root, params, go) {
     await sleep(250);
   }
 
-  async function stepUp(sound) {
+  async function stepUp(sound, mastered = false) {
     const st = state.progress[sound].step;
     const ov = h('div', { class: 'overlay' },
       artBox(() => art.friend(FRIEND_OF[sound], { mood: 'wow' }), 'big-art pop-in'));
     const stones = h('div', { style: { display: 'flex', gap: '10px' } }, ...STEPS.map((s) => h('i', {
-      style: { width: '24px', height: '24px', borderRadius: '50%', background: s.n <= st ? 'var(--gold)' : 'rgba(255,255,255,.25)', boxShadow: s.n === st ? '0 0 16px var(--gold)' : '' },
+      style: { width: '24px', height: '24px', borderRadius: '50%', background: s.n <= st ? 'var(--gold)' : 'rgba(255,255,255,.25)', boxShadow: s.n === st || mastered ? '0 0 16px var(--gold)' : '' },
     })));
     ov.append(stones);
     root.append(ov);
-    sfx.fanfare(); burst(ov, { n: 24, emoji: '✨', spread: 260 });
-    await speak(`Wau! Tvoje kúzlo ${SOUNDS[sound].label} je silnejšie. Nový kamienok na cestičke!`);
+    sfx.fanfare(); burst(ov, { n: mastered ? 36 : 24, emoji: mastered ? '⭐' : '✨', spread: 260 });
+    await speak(mastered
+      ? `Hurá! Kúzlo ${SOUNDS[sound].label} už vieš! Občas si ho ešte zopakujeme.`
+      : `Wau! Tvoje kúzlo ${SOUNDS[sound].label} je silnejšie. Nový kamienok na cestičke!`);
     await sleep(600);
+    ov.remove();
+  }
+
+  // a new sound friend joins the kingdom (next sound switched on)
+  async function newFriend(sound) {
+    const ov = h('div', { class: 'overlay' },
+      artBox(() => art.friend(FRIEND_OF[sound], { mood: 'happy' }), 'big-art pop-in bob'));
+    root.append(ov);
+    sfx.magic(); burst(ov, { n: 24, emoji: '❄️', spread: 260 });
+    await speak(`Prišiel nový kamarát: ${SOUNDS[sound].friendName}! Nabudúce sa spolu naučíme kúzlo ${SOUNDS[sound].label}.`);
+    await sleep(500);
     ov.remove();
   }
 
@@ -272,8 +287,11 @@ export function render(root, params, go) {
       if (aborted) return;
       if (st.kind === 'speak' && mode === 'together') {
         const r = recordStepResult(st.sound, st.step, ctx.stats.n, ctx.stats.ok);
-        if (r === 'up') await stepUp(st.sound);
+        if (r.change === 'up' || r.change === 'mastered') await stepUp(st.sound, r.change === 'mastered');
+        if (r.added && !aborted) await newFriend(r.added);
       }
+      // the day's main sound has been practised: the next adventure starts with another sound
+      if (st.kind !== 'warmup' && st.sound === stations[0].sound) markFocus(st.sound);
       const t = today();
       t.stations += 1; save();
       drawCrystal((i + 1) / len);

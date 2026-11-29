@@ -1,7 +1,7 @@
 // Grown-up area: overview, settings, recordings, data, help (Slovak, readable UI)
 import { h, tap, toast } from '../ui.js';
 import { SOUNDS, SOUND_ORDER, STEPS, SYLLABLES, WORDS, SENTENCES, soundItem, MAX_STEP } from '../content.js';
-import { state, save, setStep, replaceState, resetState, weekDoneCount } from '../state.js';
+import { state, save, setStep, replaceState, resetState, weekDoneCount, ensureNextSound, setMastered, NEXT_SOUND_AT, REVIEW_EVERY } from '../state.js';
 import { speak, voices, refreshVoice, hasSlovakVoice, playModel, startRecorder, playBlob, unlockAudio, hasPublished } from '../audio.js';
 import { mic } from '../mic.js';
 import { putRec, getRec, delRec, hasRec } from '../db.js';
@@ -40,7 +40,8 @@ function overview(main, redraw) {
   main.append(h('div', { class: 'box' },
     h('h3', {}, 'Celkovo'),
     h('p', {}, `Dni s dokončenou hrou: ${days} · tento týždeň: ${weekDoneCount()}/7 · snehové vločky: ${state.flakes} · časti zámku: ${state.palace}`),
-    h('p', { class: 'small' }, 'Postup na ďalší stupeň: 2 dni s aspoň 6 pokusmi a ≥ 80 % „Áno“. Návrat o stupeň: 2 dni pod 50 %. Stupeň môžete kedykoľvek zmeniť ručne.')));
+    h('p', { class: 'small' }, 'Postup na ďalší stupeň: 2 dni s aspoň 6 pokusmi a ≥ 80 % „Áno“. Návrat o stupeň: 2 dni pod 50 %. Stupeň môžete kedykoľvek zmeniť ručne.'),
+    h('p', { class: 'small' }, `Ďalšia hláska (${SOUND_ORDER.map((k) => SOUNDS[k].label).join(' → ')}) sa zapne sama, keď všetky práve učené hlásky dosiahnu stupeň ${NEXT_SOUND_AT} (slová). Učené hlásky sa striedajú po dňoch. Hláska, ktorá splní aj posledný stupeň, je zvládnutá a príde na rad už len približne každý ${REVIEW_EVERY}. deň.`)));
 
   const order = [...state.settings.activeSounds, ...SOUND_ORDER.filter((k) => !state.settings.activeSounds.includes(k) && state.progress[k].history.length)];
   if (!order.length) main.append(h('div', { class: 'box' }, h('p', {}, 'Zatiaľ žiadne údaje.')));
@@ -50,7 +51,25 @@ function overview(main, redraw) {
     const minus = h('button', { class: 'pill small' }, '− stupeň');
     const plus = h('button', { class: 'pill small' }, '+ stupeň');
     tap(minus, () => { setStep(k, p.step - 1, -1); redraw(); }, { sound: false });
-    tap(plus, () => { setStep(k, p.step + 1, +1); redraw(); }, { sound: false });
+    tap(plus, () => {
+      if (setStep(k, p.step + 1, +1) && state.settings.activeSounds.includes(k)) {
+        const added = ensureNextSound();
+        if (added) toast(`Zapnutá ďalšia hláska: ${SOUNDS[added].label}`);
+      }
+      redraw();
+    }, { sound: false });
+    let masterBtn = null;
+    if (p.step === MAX_STEP) {
+      masterBtn = h('button', { class: 'pill small' }, p.mastered ? 'Zrušiť „zvládnutá“' : 'Označiť ako zvládnutú');
+      tap(masterBtn, () => {
+        setMastered(k, !p.mastered);
+        if (p.mastered && state.settings.activeSounds.includes(k)) {
+          const added = ensureNextSound();
+          if (added) toast(`Zapnutá ďalšia hláska: ${SOUNDS[added].label}`);
+        }
+        redraw();
+      }, { sound: false });
+    }
     // last 14 real entries (per station)
     const hist = p.history.filter((x) => !x.marker).slice(-14);
     const bars = h('div', { class: 'bars' }, ...hist.map((x) => {
@@ -60,9 +79,11 @@ function overview(main, redraw) {
     const att = state.attempts.filter((a) => a.sound === k && a.step > 0);
     const okN = att.filter((a) => a.ok).length;
     main.append(h('div', { class: 'box' },
-      h('h3', {}, `Hláska ${SOUNDS[k].label} – ${SOUNDS[k].friendName}`),
+      h('h3', {}, `Hláska ${SOUNDS[k].label} – ${SOUNDS[k].friendName}`,
+        p.mastered ? ` · ✓ zvládnutá (${p.mastered})` : '',
+        state.settings.activeSounds.includes(k) ? '' : ' · vypnutá'),
       steps,
-      h('div', { class: 'field' }, minus, plus, h('span', { class: 'small' }, `Pokusy spolu: ${att.length}, z toho „Áno“: ${okN}${att.length ? ` (${Math.round((okN / att.length) * 100)} %)` : ''}`)),
+      h('div', { class: 'field' }, minus, plus, masterBtn, h('span', { class: 'small' }, `Pokusy spolu: ${att.length}, z toho „Áno“: ${okN}${att.length ? ` (${Math.round((okN / att.length) * 100)} %)` : ''}`)),
       hist.length ? h('div', {}, h('div', { class: 'small' }, 'Úspešnosť po hrách (posledných 14):'), bars) : null));
   }
 
@@ -93,11 +114,13 @@ function settings(main, redraw) {
   const len = chipRow([[3, '3 hry'], [4, '4 hry'], [5, '5 hier']], (v) => s.sessionLength === v, (v) => { s.sessionLength = v; });
   const mode = chipRow([['together', 'Spolu s dospelým'], ['alone', 'Sama (len bezpečné hry)']], (v) => s.mode === v, (v) => { s.mode = v; });
   const micOn = chipRow([[true, 'Mikrofón zapnutý'], [false, 'Bez mikrofónu (tlačidlo)']], (v) => s.mic === v, (v) => { s.mic = v; });
+  const autoNext = chipRow([[true, 'Ďalšiu hlásku pridať automaticky'], [false, 'Hlásky vyberám ručne']], (v) => (s.autoNext !== false) === v,
+    (v) => { s.autoNext = v; if (v) ensureNextSound(); });
 
   // mic test
   const meter = h('div', { class: 'meter' }, h('b'));
   const state_ = h('span', { class: 'small' }, '');
-  const sens = h('input', { type: 'range', min: 0.4, max: 2.5, step: 0.1, value: s.micSensitivity });
+  const sens = h('input', { type: 'range', min: 0.4, max: 3, step: 0.1, value: s.micSensitivity });
   sens.addEventListener('input', () => { s.micSensitivity = +sens.value; save(); });
   const testBtn = h('button', { class: 'pill small' }, '🎤 Test mikrofónu');
   let unsub = null;
@@ -120,13 +143,15 @@ function settings(main, redraw) {
       h('div', { class: 'field' }, h('label', {}, 'Meno dieťaťa'), name),
       h('div', { class: 'field' }, h('label', {}, 'Meno princeznej'), princess)),
     h('div', { class: 'box' }, h('h3', {}, 'Precvičované hlásky'), sounds,
-      h('p', { class: 'small' }, 'Pri viacerých hláskach sa dni striedajú. Pri 5 hrách denne príde na rad aj druhá hláska.')),
+      h('p', { class: 'small' }, 'Pri viacerých hláskach sa dni striedajú. Pri 5 hrách denne príde na rad aj druhá hláska.'),
+      autoNext,
+      h('p', { class: 'small' }, `Automaticky: keď všetky práve učené hlásky dosiahnu stupeň ${NEXT_SOUND_AT} (slová), zapne sa ďalšia hláska v poradí ${SOUND_ORDER.map((k) => SOUNDS[k].label).join(' → ')}. Zvládnuté hlásky (splnený aj stupeň ${MAX_STEP}) prídu na rad približne každý ${REVIEW_EVERY}. deň.`)),
     h('div', { class: 'box' }, h('h3', {}, 'Dĺžka dennej hry'), len),
     h('div', { class: 'box' }, h('h3', {}, 'Režim'), mode,
       h('p', { class: 'small' }, '„Sama“: iba počúvanie, rozcvička s mikrofónom a bzučanie so zatvorenými zúbkami – hry, pri ktorých sa chyba nedá natrénovať. Pokusy sa vtedy nezapočítavajú do postupu.')),
     h('div', { class: 'box' }, h('h3', {}, 'Mikrofón'), micOn,
       h('div', { class: 'field' }, testBtn, meter, state_),
-      h('div', { class: 'field' }, h('label', {}, 'Citlivosť'), sens),
+      h('div', { class: 'field' }, h('label', {}, 'Citlivosť'), h('span', { class: 'small' }, 'menej'), sens, h('span', { class: 'small' }, 'viac')),
       h('p', { class: 'small' }, 'Mikrofón iba rozhýbe hru (koľko dlho/ako často znie zvuk). Nikdy neposudzuje správnosť a nič sa neukladá ani neodosiela.')),
     h('div', { class: 'box' }, h('h3', {}, 'Hlas'), h('div', { class: 'field' }, sel, vtest),
       h('p', { class: 'small' }, hasSlovakVoice() ? '✓ Slovenský hlas je aktívny.' : 'Slovenský hlas sa nenašiel. iPad: Nastavenia → Prístupnosť → Hovorený obsah → Hlasy → Slovenčina.')),

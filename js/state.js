@@ -1,14 +1,21 @@
 // Persistent app state (localStorage, with in-memory fallback). Recordings live in IndexedDB (db.js).
-import { SOUNDS, WARDROBE, DECOR, MAX_STEP, stepAvailable } from './content.js';
+import { SOUNDS, SOUND_ORDER, WARDROBE, DECOR, MAX_STEP, stepAvailable } from './content.js';
 
+// Never change KEY or `v`: the saved progress on the devices lives under this key, and backups check v === 1.
 const KEY = 'ladove-kralovstvo-v1';
+
+// The next sound joins once every sound that is still being learnt has reached this step (words).
+export const NEXT_SOUND_AT = 4;
+// A mastered sound comes back as the day's sound about once in this many practice days.
+export const REVIEW_EVERY = 5;
 
 function defaults() {
   return {
     v: 1,
     setupDone: false,
     profile: { name: '', avatar: { hair: 'brown', style: 'pigtails', dress: 'rose', cape: 'none', crown: 'none' } },
-    settings: { activeSounds: ['t'], sessionLength: 4, mode: 'together', mic: true, micSensitivity: 1, voiceURI: '' },
+    settings: { activeSounds: ['t'], sessionLength: 4, mode: 'together', mic: true, micSensitivity: 1, voiceURI: '', autoNext: true },
+    // per sound: { step, history, mastered?: date the top step was passed }
     progress: Object.fromEntries(Object.keys(SOUNDS).map((k) => [k, { step: 1, history: [] }])),
     attempts: [],
     flakes: 0,
@@ -18,15 +25,22 @@ function defaults() {
     album: {},
     courtyard: [],
     balls: [],
+    lastFocus: {}, // sound -> date it was last the day's main sound
+    flags: {},     // one-time updates already applied to this device's data
   };
 }
 
+// 'empty' (first start), 'ok' (saved progress read) or 'failed' (saved progress could not be read)
+let loaded = 'empty';
+
 function load() {
   const d = defaults();
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch { return d; }
+  if (!raw) return d;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return d;
     const s = JSON.parse(raw);
+    loaded = 'ok';
     // shallow merge so new fields appear after updates
     return {
       ...d, ...s,
@@ -34,13 +48,38 @@ function load() {
       settings: { ...d.settings, ...s.settings },
       progress: { ...d.progress, ...s.progress },
       seen: { ...d.seen, ...s.seen },
+      lastFocus: { ...(s.lastFocus || {}) },
+      flags: { ...(s.flags || {}) },
     };
   } catch {
+    // Unreadable progress must never be lost: keep the original text under a rescue key before anything saves.
+    loaded = 'failed';
+    try { localStorage.setItem(`${KEY}-rescue-${Date.now()}`, raw); } catch { /* storage full */ }
     return d;
   }
 }
 
 export const state = load();
+migrate();
+
+// One-time updates of saved progress. They only ever add data, never remove it.
+function migrate() {
+  if (loaded !== 'ok') return;
+  try {
+    if (!state.flags.nextSound) {
+      // safety copy of the progress exactly as it was before this update
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (raw && !localStorage.getItem(`${KEY}-backup-2026-11`)) localStorage.setItem(`${KEY}-backup-2026-11`, raw);
+      } catch { /* storage full: the update below only adds a sound, so it is safe without the copy */ }
+      ensureNextSound();
+      state.flags.nextSound = 1;
+      save();
+    }
+  } catch (e) {
+    console.error('migrate', e);
+  }
+}
 
 export function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode etc. */ }
@@ -135,10 +174,12 @@ export function completeDay() {
   return res;
 }
 
-// Progression: store one station's result; returns 'up' | 'down' | null.
+// Progression: store one station's result; returns { change: 'up' | 'down' | 'mastered' | null, added: sound | null }.
 // Aggregated per practice day: up after 2 days with ≥ 6 attempts and ≥ 80 % ✓, down after 2 days below 50 %.
+// Passing the top step the same way marks the sound as mastered. A step up can bring in the next sound (ensureNextSound).
 export function recordStepResult(sound, step, n, ok) {
-  if (!n) return null;
+  const out = { change: null, added: null };
+  if (!n) return out;
   const p = state.progress[sound];
   p.history.push({ d: todayKey(), step, n, ok });
   if (p.history.length > 300) p.history.shift();
@@ -152,14 +193,66 @@ export function recordStepResult(sound, step, n, ok) {
       byDay[x.d].ok += x.ok;
     });
     const last = Object.values(byDay).slice(-2);
-    if (last.length === 2 && last.every((x) => x.n >= 6 && x.ok / x.n >= 0.8) && p.step < MAX_STEP) {
-      res = setStep(sound, p.step + 1, +1) ? 'up' : null;
+    if (last.length === 2 && last.every((x) => x.n >= 6 && x.ok / x.n >= 0.8)) {
+      if (p.step < MAX_STEP) res = setStep(sound, p.step + 1, +1) ? 'up' : null;
+      else if (!p.mastered) { p.mastered = todayKey(); res = 'mastered'; }
     } else if (last.length === 2 && last.every((x) => x.ok / x.n < 0.5) && p.step > 1) {
       res = setStep(sound, p.step - 1, -1) ? 'down' : null;
     }
   }
+  out.change = res;
+  if (res === 'up' || res === 'mastered') out.added = ensureNextSound();
   save();
-  return res;
+  return out;
+}
+
+// Switch on the next sound in SOUND_ORDER once every active sound that is not mastered has reached NEXT_SOUND_AT.
+// Adds at most one sound; returns its id or null. Never removes a sound.
+export function ensureNextSound() {
+  const s = state.settings;
+  if (s.autoNext === false) return null;
+  const learning = s.activeSounds.filter((k) => state.progress[k] && !state.progress[k].mastered);
+  if (learning.some((k) => state.progress[k].step < NEXT_SOUND_AT)) return null;
+  const next = SOUND_ORDER.find((k) => !s.activeSounds.includes(k) && !state.progress[k]?.mastered);
+  if (!next) return null;
+  s.activeSounds = [...s.activeSounds, next];
+  save();
+  return next;
+}
+
+export function setMastered(sound, on) {
+  const p = state.progress[sound];
+  if (on) p.mastered = p.mastered || todayKey();
+  else delete p.mastered;
+  save();
+}
+
+// ---- which sound leads today's adventure ----
+// Date a sound was last the day's main sound ('' = never). Before lastFocus existed: its last practice day.
+function lastFocusOf(k) {
+  if (state.lastFocus[k]) return state.lastFocus[k];
+  const hist = state.progress[k]?.history || [];
+  for (let i = hist.length - 1; i >= 0; i--) if (hist[i].n > 0) return hist[i].d;
+  return '';
+}
+const leastRecent = (arr) => [...arr].sort((a, b) => lastFocusOf(a).localeCompare(lastFocusOf(b))
+  || state.progress[a].step - state.progress[b].step || SOUND_ORDER.indexOf(a) - SOUND_ORDER.indexOf(b))[0];
+
+// Sounds still being learnt take turns day by day; mastered sounds come back about once in REVIEW_EVERY practice days.
+export function pickFocus(active) {
+  const learning = active.filter((k) => !state.progress[k]?.mastered);
+  const review = active.filter((k) => state.progress[k]?.mastered);
+  if (!review.length) return leastRecent(learning);
+  if (!learning.length) return leastRecent(review);
+  const lastReview = review.map(lastFocusOf).sort().pop() || '';
+  const t = todayKey();
+  const since = Object.keys(state.days).filter((d) => d > lastReview && d < t && state.days[d].done).length;
+  return since >= REVIEW_EVERY - 1 ? leastRecent(review) : leastRecent(learning);
+}
+
+export function markFocus(sound) {
+  state.lastFocus[sound] = todayKey();
+  save();
 }
 
 // Move to step n, skipping steps without content (e.g. no final-position words for z/ž)
@@ -169,6 +262,7 @@ export function setStep(sound, n, dir = 1) {
   while (!stepAvailable(sound, s) && s > 1 && s < MAX_STEP) s += dir || 1;
   if (s === p.step) return false;
   p.step = s;
+  if (s < MAX_STEP) delete p.mastered;
   // marker: the next practice days at this step are evaluated fresh
   p.history.push({ d: todayKey(), step: s, n: 0, ok: 0, marker: true });
   save();
