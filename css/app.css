@@ -332,3 +332,54 @@ table.log td, table.log th { padding: 6px 8px; border-bottom: 1px solid #eef1f7;
 @media (prefers-reduced-motion: reduce) {
   .bob, .float, .pulse, .glow, .twinkle, .snowfall i { animation: none !important; }
 }
+
+/* ---------- r reminder, adult tip, pet on the end screen ---------- */
+.r-badge { position: absolute; left: max(16px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 164px); z-index: 28; display: flex; flex-direction: column; align-items: center; font-size: 40px; line-height: 1.15; padding: 8px 12px; border-radius: 24px; background: rgba(255, 255, 255, .85); box-shadow: var(--shadow); pointer-events: none; }
+.intro-card .tip { max-width: min(84vw, 640px); padding: 8px 16px; border-radius: 16px; background: rgba(255, 255, 255, .85); color: var(--text); font-size: 16px; text-align: center; }
+.pet-show { font-size: min(34vmin, 260px); line-height: 1.1; }
+
+/* ---------- treasury ---------- */
+.keys { position: absolute; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); z-index: 30; padding: 10px 20px; border-radius: 999px; background: linear-gradient(180deg, #ffe08a, var(--gold)); color: #5a3e00; font-size: 30px; font-weight: 800; box-shadow: var(--shadow); }
+.treasury { padding: max(24px, env(safe-area-inset-top)) 3vw 16px; display: flex; flex-direction: column; gap: 16px; }
+.treasury .tabs { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 0 130px; }
+.treasury .tabs .pill { padding: 12px 18px; font-size: 22px; }
+.treasury .tabs .pill.on, .who-row .pill.on { background: var(--gold); }
+.treasury .cols { flex: 1; min-height: 0; display: flex; gap: 3vmin; margin-top: 14px; }
+.treasury .show { width: min(32vw, 300px); flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 14px; border-radius: 28px; background: var(--glass-strong); color: var(--text); text-align: center; }
+.treasury .show .big { font-size: min(24vmin, 170px); line-height: 1.1; }
+.treasury .show .big .mini { width: min(26vmin, 180px); height: min(39vmin, 270px); }
+.treasury .show .big.closed { filter: saturate(.75); }
+.treasury .show .nm { font-size: 22px; font-weight: 700; line-height: 1.15; }
+.treasury .show .act { font-size: 32px; min-width: 130px; min-height: 76px; }
+.treasury .show .act.off { filter: grayscale(.8); opacity: .6; }
+.treasury .hearts { font-size: 24px; }
+.treasury .grid { flex: 1; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px; align-content: start; padding: 6px; }
+.tr-card { position: relative; aspect-ratio: 1; border-radius: 24px; display: grid; place-items: center; overflow: hidden; font-size: 60px; background: rgba(255, 255, 255, .42); box-shadow: var(--shadow); }
+.tr-card .emo { opacity: .75; }
+.tr-card.open { background: linear-gradient(160deg, #fff, #d9efff); } .tr-card.open .emo { opacity: 1; }
+.tr-card.sel { box-shadow: 0 0 0 5px var(--gold), var(--shadow); }
+.tr-card .mini { width: 100%; height: 100px; }
+
+/* ---------- home: second character, pet, ride ---------- */
+.home .c2 { left: calc(3% + min(18vw, 23vh)); bottom: 15%; width: min(13vw, 17vh); height: min(19.5vw, 25.5vh); animation-delay: -.8s; }
+.home .pet { right: calc(3% + min(17vw, 22vh)); bottom: 6%; font-size: calc(min(11vw, 14vh) * var(--k, 1)); line-height: 1; z-index: 7; }
+.home .pet .cr { position: absolute; left: 50%; top: -.42em; transform: translateX(-50%); font-size: .5em; }
+.home .ride { right: calc(3% + min(27vw, 35vh)); bottom: 4%; font-size: min(9vw, 12vh); z-index: 6; line-height: 1; }
+.home .riding { position: absolute; right: -300px; bottom: 14%; z-index: 12; width: 300px; height: 260px; }
+.home .riding .veh { position: absolute; left: 0; bottom: 0; font-size: 190px; line-height: 1; }
+.home .riding .who { position: absolute; left: 80px; bottom: 105px; width: 110px; height: 165px; }
+.home .riding .pp { position: absolute; left: 180px; bottom: 120px; font-size: 64px; line-height: 1; }
+.home .hud.bl .ice-btn { position: relative; }
+.home .has-keys { box-shadow: 0 0 0 5px var(--gold), 0 0 24px var(--gold); }
+.home .badge { position: absolute; right: -8px; top: -8px; padding: 1px 9px; border-radius: 999px; background: #fff; color: var(--text); font-size: 17px; font-weight: 800; }
+.courtyard .placed.big { font-size: min(21vmin, 160px); z-index: 9; }
+.who-row { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 31; display: flex; gap: 12px; }
+.who-row .pill { padding: 4px 20px 4px 8px; }
+.who-row .face { width: 44px; height: 52px; overflow: hidden; } .who-row .face svg { height: 78px; width: 52px; margin-left: -4px; margin-top: -8px; }
+@media (orientation: portrait) {
+  .home .c2 { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 84px); }
+  .home .pet { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 90px); }
+  .home .ride { right: calc(3% + min(17vw, 22vh)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 100px + min(13vw, 17vh)); }
+  .treasury { padding-top: 110px; } .treasury .tabs { padding: 0; } .treasury .cols { flex-direction: column; }
+  .treasury .show { width: 100%; } .treasury .show .big { font-size: 90px; }
+}

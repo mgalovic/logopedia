@@ -1,6 +1,6 @@
 // Listening: sort words into the house of the right sound (e.g. s vs š). Self-correcting.
 import { h, css, tap, sleep, burst, sfx, root, friendEl, friendId, flyEl, waitTap, dots, earButton } from './common.js';
-import { SOUNDS, WORDS, soundItem } from '../content.js';
+import { SOUNDS, WORDS, soundItem, hasSound } from '../content.js';
 import { shuffle } from '../ui.js';
 
 css('game-sort', `
@@ -25,10 +25,10 @@ css('game-sort', `
 const ROUNDS = 8;
 
 export default {
-  id: 'sort', kind: 'listen', title: 'Syčí alebo šuští?',
+  id: 'sort', kind: 'listen', title: 'Kto býva v domčeku?',
   async play(ctx) {
     const a = ctx.sound, b = SOUNDS[a]?.pair || 'š';
-    const only = (k, not) => (WORDS[k] || []).filter((w) => !w.text.includes(not));
+    const only = (k, not) => (WORDS[k] || []).filter((w) => !hasSound(w.text, not));
     const pool = shuffle([...only(a, b).map((w) => ({ w, k: a })), ...only(b, a).map((w) => ({ w, k: b }))]);
     if (!pool.length) return { n: 0, ok: 0 };
 

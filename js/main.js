@@ -11,9 +11,10 @@ import * as grownup from './screens/grownup.js';
 import * as wardrobe from './screens/wardrobe.js';
 import * as album from './screens/album.js';
 import * as courtyard from './screens/courtyard.js';
+import * as treasury from './screens/treasury.js';
 import * as session from './session.js';
 
-const SCREENS = { home, setup, grownup, wardrobe, album, courtyard, session };
+const SCREENS = { home, setup, grownup, wardrobe, album, courtyard, treasury, session };
 const app = document.getElementById('app');
 let cleanup = null;
 
@@ -45,6 +46,7 @@ async function boot() {
   await Promise.race([Promise.all([initDB(), pub]), new Promise((r) => setTimeout(r, 1500))]); // never block start-up
   pub.then(() => setTimeout(prefetchPublished, 4000));
   splash();
+  navigator.storage?.persist?.().catch(() => {}); // ask the browser never to clear the saved progress
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

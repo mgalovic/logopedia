@@ -1,7 +1,7 @@
 // Grown-up area: overview, settings, recordings, data, help (Slovak, readable UI)
 import { h, tap, toast } from '../ui.js';
-import { SOUNDS, SOUND_ORDER, STEPS, SYLLABLES, WORDS, SENTENCES, soundItem, MAX_STEP } from '../content.js';
-import { state, save, setStep, replaceState, resetState, weekDoneCount, ensureNextSound, setMastered, NEXT_SOUND_AT, REVIEW_EVERY } from '../state.js';
+import { SOUNDS, SOUND_ORDER, STEPS, stepsFor, DRILLS, SYLLABLES, WORDS, SENTENCES, soundItem, MAX_STEP } from '../content.js';
+import { state, save, setStep, replaceState, resetState, weekDoneCount, ensureNextSound, setMastered, NEXT_SOUND_AT, REVIEW_EVERY, tongueOf } from '../state.js';
 import { speak, voices, refreshVoice, hasSlovakVoice, playModel, startRecorder, playBlob, unlockAudio, hasPublished } from '../audio.js';
 import { mic } from '../mic.js';
 import { putRec, getRec, delRec, hasRec } from '../db.js';
@@ -39,15 +39,15 @@ function overview(main, redraw) {
   const days = Object.values(state.days).filter((d) => d.done).length;
   main.append(h('div', { class: 'box' },
     h('h3', {}, 'Celkovo'),
-    h('p', {}, `Dni s dokončenou hrou: ${days} · tento týždeň: ${weekDoneCount()}/7 · snehové vločky: ${state.flakes} · časti zámku: ${state.palace}`),
+    h('p', {}, `Dni s dokončenou hrou: ${days} · tento týždeň: ${weekDoneCount()}/7 · snehové vločky: ${state.flakes} · kľúče: ${state.keys} · časti zámku: ${state.palace}`),
     h('p', { class: 'small' }, 'Postup na ďalší stupeň: 2 dni s aspoň 6 pokusmi a ≥ 80 % „Áno“. Návrat o stupeň: 2 dni pod 50 %. Stupeň môžete kedykoľvek zmeniť ručne.'),
-    h('p', { class: 'small' }, `Ďalšia hláska (${SOUND_ORDER.map((k) => SOUNDS[k].label).join(' → ')}) sa zapne sama, keď všetky práve učené hlásky dosiahnu stupeň ${NEXT_SOUND_AT} (slová). Učené hlásky sa striedajú po dňoch. Hláska, ktorá splní aj posledný stupeň, je zvládnutá a príde na rad už len približne každý ${REVIEW_EVERY}. deň.`)));
+    h('p', { class: 'small' }, `Ďalšia hláska (${SOUND_ORDER.filter((k) => k !== 'r').map((k) => SOUNDS[k].label).join(' → ')}) sa zapne sama, keď všetky práve učené hlásky dosiahnu stupeň ${NEXT_SOUND_AT} (slová). Učené hlásky sa striedajú po dňoch. Hláska, ktorá splní aj posledný stupeň, je zvládnutá a príde na rad už len približne každý ${REVIEW_EVERY}. deň.`)));
 
   const order = [...state.settings.activeSounds, ...SOUND_ORDER.filter((k) => !state.settings.activeSounds.includes(k) && state.progress[k].history.length)];
   if (!order.length) main.append(h('div', { class: 'box' }, h('p', {}, 'Zatiaľ žiadne údaje.')));
   for (const k of order) {
     const p = state.progress[k];
-    const steps = h('div', { class: 'steps' }, ...STEPS.map((s) => h('i', { class: s.n === p.step ? 'on' : s.n < p.step ? 'past' : '' }, `${s.n}. ${s.label}`)));
+    const steps = h('div', { class: 'steps' }, ...stepsFor(k).map((s) => h('i', { class: s.n === p.step ? 'on' : s.n < p.step ? 'past' : '' }, `${s.n}. ${s.label}`)));
     const minus = h('button', { class: 'pill small' }, '− stupeň');
     const plus = h('button', { class: 'pill small' }, '+ stupeň');
     tap(minus, () => { setStep(k, p.step - 1, -1); redraw(); }, { sound: false });
@@ -111,7 +111,9 @@ function settings(main, redraw) {
 
   const sounds = chipRow(SOUND_ORDER.map((k) => [k, SOUNDS[k].label]), (k) => s.activeSounds.includes(k),
     (k) => { s.activeSounds = s.activeSounds.includes(k) ? s.activeSounds.filter((x) => x !== k) : [...s.activeSounds, k]; if (!s.activeSounds.length) s.activeSounds = [k]; });
-  const len = chipRow([[3, '3 hry'], [4, '4 hry'], [5, '5 hier']], (v) => s.sessionLength === v, (v) => { s.sessionLength = v; });
+  const len = chipRow([[4, '4 hry'], [5, '5 hier'], [6, '6 hier'], [7, '7 hier']], (v) => s.sessionLength === v, (v) => { s.sessionLength = v; });
+  const focus = chipRow([['', 'Žiadna'], ...s.activeSounds.map((k) => [k, SOUNDS[k].label])], (v) => (s.activeSounds.includes(s.focusSound) ? s.focusSound : '') === v, (v) => { s.focusSound = v; });
+  const tongue = chipRow([['up', 'hore za hornými zubami'], ['down', 'dole za dolnými zubami']], (v) => (s.tongueSZ || 'up') === v, (v) => { s.tongueSZ = v; });
   const mode = chipRow([['together', 'Spolu s dospelým'], ['alone', 'Sama (len bezpečné hry)']], (v) => s.mode === v, (v) => { s.mode = v; });
   const micOn = chipRow([[true, 'Mikrofón zapnutý'], [false, 'Bez mikrofónu (tlačidlo)']], (v) => s.mic === v, (v) => { s.mic = v; });
   const autoNext = chipRow([[true, 'Ďalšiu hlásku pridať automaticky'], [false, 'Hlásky vyberám ručne']], (v) => (s.autoNext !== false) === v,
@@ -136,16 +138,20 @@ function settings(main, redraw) {
   const sel = h('select', {}, h('option', { value: '' }, 'automaticky'), ...vs.map((v) => h('option', { value: v.voiceURI, selected: v.voiceURI === s.voiceURI }, `${v.name} (${v.lang})`)));
   sel.addEventListener('change', () => { s.voiceURI = sel.value; save(); refreshVoice(); });
   const vtest = h('button', { class: 'pill small' }, '🔊 Test');
-  tap(vtest, () => { unlockAudio(); speak('Mrazivé kúzlo robí sss. Sova sedí na sánkach.'); }, { sound: false });
+  tap(vtest, () => { unlockAudio(); speak('Hadík Sisko syčí: sss. Tri tričká sú v triede.'); }, { sound: false });
 
   main.append(
     h('div', { class: 'box' }, h('h3', {}, 'Mená'),
       h('div', { class: 'field' }, h('label', {}, 'Meno dieťaťa'), name),
       h('div', { class: 'field' }, h('label', {}, 'Meno princeznej'), princess)),
     h('div', { class: 'box' }, h('h3', {}, 'Precvičované hlásky'), sounds,
-      h('p', { class: 'small' }, 'Pri viacerých hláskach sa dni striedajú. Pri 5 hrách denne príde na rad aj druhá hláska.'),
+      h('p', { class: 'small' }, 'Zapnuté hlásky sa striedajú po dňoch. Hlavná hláska má v každej hre približne polovicu úloh.'),
       autoNext,
-      h('p', { class: 'small' }, `Automaticky: keď všetky práve učené hlásky dosiahnu stupeň ${NEXT_SOUND_AT} (slová), zapne sa ďalšia hláska v poradí ${SOUND_ORDER.map((k) => SOUNDS[k].label).join(' → ')}. Zvládnuté hlásky (splnený aj stupeň ${MAX_STEP}) prídu na rad približne každý ${REVIEW_EVERY}. deň.`)),
+      h('p', { class: 'small' }, `Automaticky: keď všetky práve učené hlásky dosiahnu stupeň ${NEXT_SOUND_AT} (slová), zapne sa ďalšia hláska v poradí ${SOUND_ORDER.filter((k) => k !== 'r').map((k) => SOUNDS[k].label).join(' → ')}. Zvládnuté hlásky (splnený aj stupeň ${MAX_STEP}) prídu na rad približne každý ${REVIEW_EVERY}. deň.`)),
+    h('div', { class: 'box' }, h('h3', {}, 'Hlavná hláska (asi polovica každej hry)'), focus,
+      h('p', { class: 'small' }, 'Keď je hlavná hláska upevnená, zvoľte „Žiadna“ alebo inú hlásku.')),
+    h('div', { class: 'box' }, h('h3', {}, 'Konček jazyka pri S a Z'), tongue,
+      h('p', { class: 'small' }, 'Materiály od logopédky majú pri C a DZ konček jazyka dole za dolnými rezákmi. Pri S a Z zostáva doterajšie nastavenie (hore), kým to s logopédkou nepotvrdíte.')),
     h('div', { class: 'box' }, h('h3', {}, 'Dĺžka dennej hry'), len),
     h('div', { class: 'box' }, h('h3', {}, 'Režim'), mode,
       h('p', { class: 'small' }, '„Sama“: iba počúvanie, rozcvička s mikrofónom a bzučanie so zatvorenými zúbkami – hry, pri ktorých sa chyba nedá natrénovať. Pokusy sa vtedy nezapočítavajú do postupu.')),
@@ -216,6 +222,7 @@ function recordings(main, redraw) {
 
   const box = (title, rows) => h('div', { class: 'box' }, h('h3', {}, title), ...rows);
   main.append(box('Samotný zvuk', [row(soundItem(sound), `${SOUNDS[sound].label} – „${SOUNDS[sound].spell}“`, '✨', true)]));
+  if (DRILLS[sound]) main.append(box('Cvičenia s prstom', DRILLS[sound].map((d) => row(d, d.text, '☝️', false))));
   main.append(box('Slová', WORDS[sound].map((w) => row(w, w.text, w.emoji, true))));
   main.append(box('Slabiky', SYLLABLES[sound].map((y) => row(y, y.text, '', false))));
   main.append(box('Vety', SENTENCES[sound].map((x) => row(x, x.text, x.emoji, false))));
@@ -275,9 +282,19 @@ function help(main) {
       p('1) Rozcvička pre jazýček (cvičenia od logopédky). 2) Počúvanie – dieťa rozlišuje správny a šušlavý zvuk. 3–5) Čarovanie zvukmi: zvuk sám, slabiky, slová, vety – podľa stupňa.'),
       p('Na konci sa naplní čarovný krištáľ, v zámku pribudne nová časť a princezná dá úlohu do bežného dňa. Po 5 dňoch v týždni je ľadový bál.')),
     h('div', { class: 'box' }, h('h3', {}, 'Ako hodnotiť'),
-      p('✨ Áno – jazýček zostal za hornými zúbkami a zvuk bol ostrý. ↺ Ešte raz – jazýček vykukol alebo zvuk bol šušlavý. Pri pochybnostiach radšej „Ešte raz“.'),
+      p('✨ Áno – jazýček zostal doma za zúbkami a zvuk bol čistý. ↺ Ešte raz – jazýček vykukol alebo zvuk bol šušlavý. Pri pochybnostiach radšej „Ešte raz“.'),
       p('Chváľte snahu, nie dokonalosť. Hru kedykoľvek ukončíte podržaním ✕ vľavo hore. Zrkadlo 🪞 ukáže tvár – dieťa vidí, či jazýček zostáva vnútri.')),
-    h('div', { class: 'box' }, h('h3', {}, 'Stupne'), ...STEPS.map((s) => h('p', {}, h('b', {}, `${s.n}. ${s.label}: `), s.hint))),
+    h('div', { class: 'box' }, h('h3', {}, 'Hláska R – ako na to'),
+      p('Základ: veľký úsmev, zúbky trochu otvorené, konček jazyka hore za hornými zubami, vzduch ide STREDOM. Dieťa si dá prst tesne pred pery: pri správnom R ho vzduch fúka, pri bočnom nie.'),
+      p('Postup: 1) fúkanie, t-t-t a d-d-d na prst → 2) tda-tda, d-d-drrr, trrr → 3) slabiky s „i“ (tri, dri, pri) → 4) slová s „ri“ v strede → 5) ostatné slová s R v strede → 6) R na začiatku a na konci → vety → rozprávanie.'),
+      p('Áno dávajte len vtedy, keď vzduch išiel stredom. Keď R uniká bokom alebo sa tvorí v hrdle, nenechajte ho opakovať: vráťte sa k t-t-t / d-d-d, prípadne v Prehľade znížte stupeň.'),
+      p('Slovo, ktoré sa opakovane nedarí, radšej vynechajte a skúste iné. Mimo hry R stále neopravujte – prenesie sa postupne. Lepšie je 5–10 minút aj viackrát denne než jedno dlhé cvičenie.'),
+      h('p', { class: 'small' }, 'Zdroje: pokyny a slová od logopédky; zssambra.sk a modrykonik.sk (nácvik cez T/D). Nenahrádza pokyny logopédky.')),
+    h('div', { class: 'box' }, h('h3', {}, 'Poloha úst pri jednotlivých hláskach'),
+      ...SOUND_ORDER.map((k) => h('p', {}, h('b', {}, `${SOUNDS[k].label} (jazyk ${tongueOf(k) === 'up' ? 'hore' : 'dole'}): `), SOUNDS[k].tip))),
+    h('div', { class: 'box' }, h('h3', {}, 'Odmeny'),
+      p('Každých 20 vločiek a každý dokončený deň prinesú čarovný kľúč. V pokladnici 🎁 ním dieťa otvorí zvieratko, dopravný prostriedok, stavbu alebo oblečenie. Vybrané zvieratko rastie s každým dokončeným dňom. V zámku pribúda každý deň nová časť.')),
+    h('div', { class: 'box' }, h('h3', {}, 'Stupne (ostatné hlásky)'), ...STEPS.map((s) => h('p', {}, h('b', {}, `${s.n}. ${s.label}: `), s.hint))),
     h('div', { class: 'box' }, h('h3', {}, 'Nahrávacie štúdio (na počítači)'),
       p('Vzory sa najlepšie nahrajú raz na počítači v nahrávacom štúdiu (súbor tools/studio.command v priečinku aplikácie). Po kliknutí na „Zverejniť na web“ ich dostanú všetky zariadenia automaticky.'),
       p('Nahrávky sa pri prehrávaní automaticky orežú (ticho na začiatku a na konci) a zosilnia na rovnakú hlasitosť.')),

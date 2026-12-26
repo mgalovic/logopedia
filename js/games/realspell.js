@@ -31,6 +31,7 @@ export default {
     const prog = dots(el, ROUNDS);
 
     const base = soundItem(ctx.sound);
+    if (!hasLispModel(base)) return { n: 0, ok: 0 };
     const recorded = shuffle((WORDS[ctx.sound] || []).filter((w) => hasLispModel(w)));
     let ok = 0, busy = true, choice = null;
     const pickFrom = (orb) => { if (!busy && choice) choice(orb); };

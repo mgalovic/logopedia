@@ -76,7 +76,7 @@ export default {
         await playBlob(blob, { echo: true });
       }
       if (ctx.signal.aborted) return false;
-      await ctx.say('Bol jazýček v zámku?');
+      await ctx.say(ctx.info?.check || 'Bol jazýček doma, za zúbkami?');
       return !ctx.signal.aborted;
     };
 

@@ -17,7 +17,7 @@ Plain ES modules, no build step, no dependencies. Serve the folder over HTTP(S) 
 | `js/art.js` | SVG art generators (characters, palace, scenery) |
 | `js/session.js` | Builds and runs the daily adventure, creates the game `ctx` |
 | `js/games/*.js` | Mini-games, registered in `js/games/index.js` |
-| `js/screens/*.js` | Home, setup, grown-up area, wardrobe, album, courtyard |
+| `js/screens/*.js` | Home, setup, grown-up area, wardrobe, album, courtyard, treasury |
 
 ## Art API (`js/art.js`)
 
@@ -27,11 +27,12 @@ Every function returns an **SVG string** with `width="100%" height="100%"` and a
 princess({ pose: 'stand' | 'wave' | 'cast' })   // viewBox 0 0 200 300
 avatar(cfg = state.profile.avatar, { pose })     // viewBox 0 0 200 300; cfg = { hair, style, dress, cape, crown } ids from WARDROBE
 friend(id, { mood: 'happy' | 'wow' | 'sleepy' }) // viewBox 0 0 200 200
-   // ids: clock, door, icicle, bee, snowman, aurora, bullfinch, reindeer, frost
-palace(level)                                    // viewBox 0 0 800 500, transparent background, pieces 0..14 cumulative
+   // ids: clock, door, icicle, bee, snowman, aurora, bullfinch, reindeer, frost,
+   //      dragon, snake, train, bumblebee, woodpecker, kitten, icebear, lantern
+palace(level)                                    // viewBox 0 0 800 500, transparent background, pieces 0..28 cumulative (pass palaceLevel(), not state.palace)
 backdrop()                                       // viewBox 0 0 1600 1000, preserveAspectRatio="xMidYMid slice"
 crystal(fill)                                    // viewBox 0 0 120 160, fill 0..1
-mouth({ teeth: 'closed' | 'open', tongue: 'up' | 'out' }) // viewBox 0 0 300 200 – tongue cue
+mouth({ teeth: 'closed' | 'open', tongue: 'up' | 'down' | 'out', smile }) // viewBox 0 0 300 200 – tongue cue
 flakeIcon()                                      // viewBox 0 0 64 64
 iceBlock()                                       // viewBox 0 0 200 200, translucent
 ```
@@ -74,7 +75,11 @@ Rules: no reading required for the child (speak everything with `ctx.say`), big 
 - **Steps:** up after 2 practice days with ≥ 6 attempts and ≥ 80 % ✓, down after 2 days below 50 %. Passing step 8 the same way marks the sound as mastered (`progress[k].mastered = date`).
 - **Next sound:** `ensureNextSound()` switches on the next sound of `SOUND_ORDER` once every active, not-mastered sound has reached `NEXT_SOUND_AT` (step 4). It runs after a step up or mastery, once as a migration on existing devices, and can be turned off in the grown-up settings (`settings.autoNext`). It only ever adds sounds.
 - **Day's sound:** `pickFocus()` picks the least recently practised sound still being learnt (`lastFocus`); mastered sounds come back about once in `REVIEW_EVERY` (5) practice days.
-- **Saved data:** `KEY` and `v: 1` never change. New fields are merged in by `load()`. Migrations run once (`state.flags`) and first store a copy of the saved progress under `<KEY>-backup-2026-11`; unreadable data is kept under `<KEY>-rescue-<time>`.
+- **Focus sound:** `settings.focusSound` (r) gets about half of the stations after the warm-up in every session (`buildSession()`); the other half goes to the day's sound from `pickFocus()`. The focus sound neither blocks nor triggers `ensureNextSound()`.
+- **r ladder:** `stepsFor('r')`, `DRILLS.r` (steps 1–2, game `middle`), `R_EASY` syllables, word tiers 4–6 (`wordsForStep`). `cluster` words are left out of the position game.
+- **Treasury:** `state.keys` (one per `FLAKES_PER_KEY` flakes and one per finished day) opens items with a `key` price; owned items are listed by `gid` in `state.owned`. The companion pet grows with `state.petDays`.
+- **Content ids are album keys:** never rename or remove words, and append sentences only at the end.
+- **Saved data:** `KEY` and `v: 1` never change. New fields are merged in by `load()`. Migrations run once (`state.flags`) and first store a copy of the saved progress under `<KEY>-backup-2026-11` / `-2026-12`; unreadable data is kept under `<KEY>-rescue-<time>`.
 
 ## Recording studio (model voices for all devices)
 

@@ -1,6 +1,7 @@
 // Speaking, step 1: the sound with teeth closed. The teeth are the ice wall; the bee flies inside while the sound is on.
-import { h, css, sleep, burst, sfx, art, pic, root, friendEl, soundInput, judgeItem, praiser, earButton, dots } from './common.js';
+import { h, css, sleep, burst, sfx, art, pic, root, friendEl, friendId, soundInput, judgeItem, praiser, earButton, dots } from './common.js';
 import { soundItem } from '../content.js';
+import { tongueOf } from '../state.js';
 
 css('game-cage', `
 .g-cage .mouthbox{position:relative;z-index:3;width:min(86vmin,620px);height:min(57vmin,413px);margin-bottom:4%}
@@ -26,11 +27,12 @@ export default {
   async play(ctx) {
     const el = root(ctx, 'g-cage');
     const isBurst = BURST.includes(ctx.sound);
-    const mouthUp = () => pic(() => art.mouth({ teeth: 'closed', tongue: 'up' }), '😬', 'mouth');
+    const down = tongueOf(ctx.sound) === 'down';
+    const mouthUp = () => pic(() => art.mouth({ teeth: 'closed', tongue: down ? 'down' : 'up', smile: ['s', 'z', 'c'].includes(ctx.sound) }), '😬', 'mouth');
     const mouthOut = () => pic(() => art.mouth({ teeth: 'open', tongue: 'out' }), '😛', 'mouth');
     let mouth = mouthUp(), mouthIsUp = true;
     const setMouth = (up) => { if (up === mouthIsUp) return; const m = up ? mouthUp() : mouthOut(); mouth.replaceWith(m); mouth = m; mouthIsUp = up; };
-    const bee = h('div', { class: 'bee' }, friendEl('bee'));
+    const bee = h('div', { class: 'bee' }, friendEl(friendId(ctx.sound)));
     const fill = h('i');
     const meter = h('div', { class: 'cg-meter' }, fill);
     const counts = h('div', { class: 'counts' }, ...Array.from({ length: GOAL_ONSETS }, () => h('span', {}, '❄️')));
@@ -83,7 +85,7 @@ export default {
         item = items[t % items.length];
         setMouth(true);
         if (t === 0) {
-          await ctx.say('Zúbky sú ľadová stena. Jazýček je hore v zámku, za hornými zúbkami.');
+          await ctx.say(down ? 'Zúbky sú ľadová stena. Jazýček sedí dole, za dolnými zúbkami.' : 'Zúbky sú ľadová stena. Jazýček je hore v zámku, za hornými zúbkami.');
           if (ctx.signal.aborted) break;
           await ctx.say(isBurst ? 'Zatvor zúbky a čaruj so mnou.' : 'Zatvor zúbky a čaruj so mnou, dlho.');
           if (ctx.signal.aborted) break;

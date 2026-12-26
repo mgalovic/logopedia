@@ -3,23 +3,28 @@ import { h, frag, tap, hold, sleep, pick, shuffle, flyTo, burst, judgeBar, holdP
 import * as art from './art.js';
 import { GAMES } from './games/index.js';
 import {
-  SOUNDS, STEPS, SYLLABLES, WORDS, SENTENCES, STEP_POS, wordsFor, soundItem,
+  SOUNDS, stepsFor, SYLLABLES, R_EASY, DRILLS, WORDS, SENTENCES, wordsForStep, soundItem, PETS,
   PALACE_PIECES, MISSIONS, PRAISE, AGAIN,
 } from './content.js';
-import { state, save, today, logAttempt, addFlakes, completeDay, recordStepResult, lastAccuracy, pickFocus, markFocus } from './state.js';
-import { speak, stopSpeaking, onSpeak, playModel, sfx } from './audio.js';
+import { state, save, today, logAttempt, addFlakes, completeDay, recordStepResult, lastAccuracy, pickFocus, markFocus, palaceLevel, tongueOf } from './state.js';
+import { speak, stopSpeaking, onSpeak, playModel, sfx, hasLispModel } from './audio.js';
 import { mic } from './mic.js';
 import { backdrop, snowfall, artBox, FRIEND_OF } from './screens/common.js';
 
 const WARMUPS = ['reindeer', 'snowball', 'window', 'bridgehold', 'gate'];
 const WARMUP_FRIEND = { reindeer: 'reindeer', snowball: 'snowman', window: 'frost', bridgehold: 'reindeer', gate: 'door' };
 const SIBILANT = new Set(['s', 'z', 'c', 'š', 'ž', 'č']);
-const TRIALS = { cage: 6, sustain: 6, bursts: 6, syllables: 8, frozen: 8, echo: 5, sentences: 5, village: 10 };
+// clicks and the tongue glued to the palate prepare r best, so they come more often while r is the focus
+const WARMUPS_R = ['reindeer', 'gate', 'snowball', 'reindeer', 'gate', 'window', 'bridgehold'];
+const TRIALS = { middle: 6, cage: 6, sustain: 6, bursts: 6, syllables: 8, frozen: 8, echo: 5, sentences: 5, village: 10 };
 
 const dayIndex = () => Object.keys(state.days).length;
+// s and z: the tongue position is a setting of the grown-up area
+const tipFor = (k) => SOUNDS[k].tip + (SOUNDS[k].tongue ? '' : tongueOf(k) === 'down' ? ' Konček jazyka dole za dolnými zubami.' : ' Konček jazyka hore za hornými zubami.');
 const isMastered = (k) => !!state.progress[k]?.mastered;
 
 function mainSpeakGame(sound, step) {
+  if (sound === 'r' && step <= 2) return 'middle';
   if (step === 1) return SIBILANT.has(sound) ? 'cage' : 'bursts';
   if (step === 2) return SOUNDS[sound].kind === 'sustain' ? 'sustain' : 'bursts';
   if (step === 3) return 'syllables';
@@ -32,9 +37,26 @@ function secondSpeak(sound, step) {
   if (step === 1) return { game: mainSpeakGame(sound, 1), step: 1 };
   if (step === 2) return { game: mainSpeakGame(sound, 1), step: 1 };
   if (step === 3) return { game: mainSpeakGame(sound, 2), step: 2 };
+  // r in words: every other day back to the finger drill, so the air stays in the middle
+  if (sound === 'r' && step <= 6 && dayIndex() % 2) return { game: 'middle', step: 2 };
   if (step <= 6) return { game: 'echo', step };
   if (step === 7) return { game: 'frozen', step: 7 };
   return { game: 'sentences', step: 7 };
+}
+
+// Listening games that work for this sound (some need a "wrong" model, which only the hissing sounds and t/ť have built in)
+function listenGames(sound, step) {
+  const out = [];
+  if (hasLispModel(soundItem(sound))) out.push('realspell');
+  if (step >= 3 || !out.length) out.push('sort');
+  if (step >= 4) out.push('position');
+  return out;
+}
+// Pictures she has not collected yet come first (at most two thirds of a round, the rest is revision)
+function newFirst(words, n) {
+  const fresh = shuffle(words.filter((w) => !state.album[w.id])).slice(0, Math.ceil(n * 0.67));
+  const rest = shuffle(words.filter((w) => !fresh.includes(w)));
+  return shuffle([...fresh, ...rest].slice(0, n));
 }
 
 function itemsFor(game, sound, step, trials) {
@@ -47,58 +69,79 @@ function itemsFor(game, sound, step, trials) {
   switch (game) {
     case 'cage': case 'sustain': case 'bursts':
       return Array.from({ length: trials }, () => soundItem(sound));
+    case 'middle': {
+      const d = DRILLS[sound].filter((x) => x.step === Math.min(2, step));
+      return Array.from({ length: trials }, (_, i) => d[Math.floor((i * d.length) / trials)]); // blocks: 2 × the same drill, then the next
+    }
     case 'syllables': {
+      if (sound === 'r') return [...shuffle(SYLLABLES.r.slice(0, R_EASY)), ...shuffle(SYLLABLES.r.slice(R_EASY))].slice(0, trials);
       const cv = SYLLABLES[sound].filter((y) => y.text.length === 2 && !/^[aeiouy]/.test(y.text));
       const rest = SYLLABLES[sound].filter((y) => !cv.includes(y));
       return [...shuffle(cv), ...shuffle(rest)].slice(0, trials);
     }
     case 'frozen': case 'echo': {
-      let pool = STEP_POS[step] ? wordsFor(sound, STEP_POS[step]) : WORDS[sound];
-      if (game === 'echo') {
-        const allowed = ['i', 'f', 'm'].slice(0, Math.max(1, step - 3));
-        pool = WORDS[sound].filter((w) => allowed.includes(w.pos));
-      }
-      return fill(pool.length ? pool : WORDS[sound]);
+      let pool = wordsForStep(sound, step);
+      // the echo cave revises all word steps reached so far
+      if (game === 'echo') pool = [4, 5, 6].filter((n) => n <= Math.max(4, step)).flatMap((n) => wordsForStep(sound, n));
+      if (!pool.length) pool = WORDS[sound];
+      return pool.length >= trials ? newFirst(pool, trials) : fill(pool);
     }
     case 'sentences': return fill(SENTENCES[sound]);
-    case 'village': return shuffle(WORDS[sound]);
+    case 'village': return newFirst(WORDS[sound], 8);
     default: return [soundItem(sound)];
   }
 }
 
-// Build today's list of stations
+// Speaking / listening stations for one sound, n of them
+function stationsFor(sound, n, { listenFirst }) {
+  const step = state.progress[sound].step;
+  const listen = () => ({ kind: 'listen', game: pick(listenGames(sound, step)), sound, step });
+  const main = { kind: 'speak', game: mainSpeakGame(sound, step), sound, step };
+  const second = () => { const x = secondSpeak(sound, step); return { kind: 'speak', game: x.game, sound, step: x.step, trials: 5, review: x.step !== step }; };
+  if (n <= 0) return [];
+  if (n === 1) return [main];
+  if (n === 2) return listenFirst ? [listen(), main] : [main, second()];
+  const out = [listen(), main, second()];
+  while (out.length < n) out.push(out.length % 2 ? { ...main } : second());
+  return out;
+}
+
+// Build today's list of stations: a warm-up, then about half for the focus sound and half for the sound of the day
 export function buildSession() {
   const s = state.settings;
   const active = s.activeSounds.length ? s.activeSounds : ['t'];
   const di = dayIndex();
-  const sound = pickFocus(active);
+  const focus = active.includes(s.focusSound) ? s.focusSound : null;
+  const rotating = active.filter((k) => k !== focus);
+  const sound = rotating.length ? pickFocus(rotating) : focus;
   const step = state.progress[sound].step;
   const st = [];
-  const listenGame = step <= 2 ? 'realspell' : pick(step >= 4 ? ['realspell', 'sort', 'position'] : ['realspell', 'sort']);
 
   if (s.mode === 'alone') {
+    const l = listenGames(sound, step);
     st.push({ kind: 'warmup', game: 'reindeer', sound, step });
-    st.push({ kind: 'listen', game: 'realspell', sound, step });
-    st.push({ kind: 'listen', game: step >= 3 ? 'sort' : 'position', sound, step });
+    st.push({ kind: 'listen', game: l[0], sound, step });
+    st.push({ kind: 'listen', game: l.includes('sort') && l[0] !== 'sort' ? 'sort' : 'position', sound, step });
     if (SIBILANT.has(sound)) st.push({ kind: 'speak', game: 'cage', sound, step: 1, trials: 5 });
+    return normalise(st);
+  }
+
+  const warm = focus === 'r' ? WARMUPS_R : WARMUPS;
+  st.push({ kind: 'warmup', game: warm[di % warm.length], sound, step });
+  const n = Math.max(2, (s.sessionLength || 5) - 1);
+  if (focus && sound !== focus) {
+    // odd number of stations: the extra one alternates day by day, so the focus sound gets half on average
+    const nf = n % 2 ? (di % 2 ? Math.ceil(n / 2) : Math.floor(n / 2)) : n / 2;
+    const f = stationsFor(focus, nf, { listenFirst: di % 3 === 2 });
+    const o = stationsFor(sound, n - nf, { listenFirst: di % 2 === 0 });
+    // interleaved; the focus sound goes first while she is fresh
+    while (f.length || o.length) { if (f.length) st.push(f.shift()); if (o.length) st.push(o.shift()); }
   } else {
-    st.push({ kind: 'warmup', game: WARMUPS[di % WARMUPS.length], sound, step });
-    st.push({ kind: 'listen', game: listenGame, sound, step });
-    st.push({ kind: 'speak', game: mainSpeakGame(sound, step), sound, step });
-    if (s.sessionLength >= 4) {
-      const sec = secondSpeak(sound, step);
-      st.push({ kind: 'speak', game: sec.game, sound, step: sec.step, trials: 5, review: sec.step !== step });
-    }
-    if (s.sessionLength >= 5) {
-      const others = active.filter((k) => k !== sound);
-      const other = others.find((k) => !isMastered(k)) ?? others[0];
-      if (other) {
-        const os = state.progress[other].step;
-        st.push({ kind: 'speak', game: mainSpeakGame(other, os), sound: other, step: os });
-      } else {
-        st.push({ kind: 'listen', game: listenGame === 'realspell' ? (step >= 3 ? 'sort' : 'position') : 'realspell', sound, step });
-      }
-    }
+    // one leading sound; with a long session a second sound joins at the end
+    const other = rotating.filter((k) => k !== sound).find((k) => !isMastered(k));
+    const extra = n >= 4 && other ? 1 : 0;
+    st.push(...stationsFor(sound, n - extra, { listenFirst: true }));
+    if (extra) st.push(...stationsFor(other, 1, {}));
   }
   return normalise(st);
 }
@@ -135,6 +178,9 @@ export function render(root, params, go) {
   const mirrorBtn = h('button', { class: 'tool', 'aria-label': 'Zrkadlo' }, '🪞');
   const topbar = h('div', { class: 'topbar' }, h('div', { class: 'tools' }, exitBtn), dots, h('div', { class: 'tools' }, mirrorBtn, crystalEl));
   root.append(backdrop(), snowfall(14), h('div', { class: 'stage-wrap' }, stage), topbar, caption);
+  // picture reminder for r: finger in front of the lips + big smile
+  const rBadge = h('div', { class: 'r-badge', style: { display: 'none' }, 'aria-label': 'Prst pred pery a úsmev' }, h('span', {}, '😁'), h('span', {}, '☝️'));
+  root.append(rBadge);
   const judge = judgeBar(root);
   if (mode === 'alone') judge.el.style.display = 'none';
 
@@ -200,7 +246,7 @@ export function render(root, params, go) {
         await flyTo(fromEl, crystalEl, { n: Math.min(n, 5) });
       },
       praise: async () => { sfx.sparkle(); if (!aborted) await speak(pick(PRAISE)); },
-      again: async () => { sfx.soft(); if (!aborted) await speak(pick(AGAIN)); },
+      again: async () => { sfx.soft(); if (!aborted) await speak(pick(SOUNDS[st.sound].cue || AGAIN[tongueOf(st.sound)])); },
       mic: {
         start: () => mic.start(),
         get live() { return mic.live; },
@@ -221,8 +267,9 @@ export function render(root, params, go) {
     const card = h('div', { class: 'intro-card' });
     card.append(artBox(() => art.friend(friendId, { mood: 'happy' }), 'art pop-in bob'));
     if (st.kind === 'speak') {
-      const stones = h('div', { class: 'stones' }, ...STEPS.map((s) => h('i', { class: s.n <= st.step ? 'on' : '' })));
+      const stones = h('div', { class: 'stones' }, ...stepsFor(st.sound).map((s) => h('i', { class: s.n <= st.step ? 'on' : '' })));
       card.append(stones);
+      if (SOUNDS[st.sound].tip && mode === 'together') card.append(h('div', { class: 'tip' }, h('b', {}, `Pre dospelého – ${SOUNDS[st.sound].label}: `), tipFor(st.sound)));
     }
     stage.append(card);
     sfx.whoosh();
@@ -239,7 +286,7 @@ export function render(root, params, go) {
     const st = state.progress[sound].step;
     const ov = h('div', { class: 'overlay' },
       artBox(() => art.friend(FRIEND_OF[sound], { mood: 'wow' }), 'big-art pop-in'));
-    const stones = h('div', { style: { display: 'flex', gap: '10px' } }, ...STEPS.map((s) => h('i', {
+    const stones = h('div', { style: { display: 'flex', gap: '10px' } }, ...stepsFor(sound).map((s) => h('i', {
       style: { width: '24px', height: '24px', borderRadius: '50%', background: s.n <= st ? 'var(--gold)' : 'rgba(255,255,255,.25)', boxShadow: s.n === st || mastered ? '0 0 16px var(--gold)' : '' },
     })));
     ov.append(stones);
@@ -274,6 +321,7 @@ export function render(root, params, go) {
       await intro(st, i);
       if (aborted) return;
       stage.innerHTML = '';
+      rBadge.style.display = st.kind === 'speak' && st.sound === 'r' ? '' : 'none';
       const ctx = makeCtx(st);
       try {
         await Promise.race([GAMES[st.game].play(ctx), abortP]);
@@ -297,7 +345,7 @@ export function render(root, params, go) {
       drawCrystal((i + 1) / len);
       crystalEl.classList.remove('bump'); void crystalEl.offsetWidth; crystalEl.classList.add('bump');
     }
-    if (!aborted) await celebrate(stations[0].sound);
+    if (!aborted) await celebrate(pick([...new Set(stations.filter((x) => x.kind === 'speak').map((x) => x.sound)), stations[0].sound]));
   })();
 
   // ---- end of adventure ----
@@ -318,8 +366,8 @@ export function render(root, params, go) {
     const res = completeDay();
     ov.innerHTML = '';
     if (res.newPiece) {
-      const lvl = state.palace;
-      const pal = artBox(() => art.palace(Math.max(0, lvl - 1)), 'big-art pop-in');
+      const lvl = palaceLevel();
+      const pal = artBox(() => art.palace(palaceLevel(state.palace - 1)), 'big-art pop-in');
       ov.append(pal);
       await sleep(900);
       pal.innerHTML = ''; try { pal.append(frag(art.palace(lvl))); } catch { /* ignore */ }
@@ -330,6 +378,16 @@ export function render(root, params, go) {
     } else if (wasDone) {
       ov.append(artBox(() => art.princess({ pose: 'wave' }), 'big-art pop-in'));
       await speak('Dnes si čarovala ešte raz. Si úžasná!');
+    }
+
+    // companion pet: one more day together
+    const pet = res.pet && PETS.find((p) => p.id === res.pet.id);
+    if (pet) {
+      ov.innerHTML = '';
+      ov.append(h('div', { class: 'pet-show pop-in' }, pet.emoji));
+      if (res.pet.grew) { sfx.fanfare(); burst(ov, { n: 24, emoji: '💖', spread: 260 }); } else { sfx.sparkle(); burst(ov, { n: 10, emoji: '💖', spread: 180 }); }
+      await speak(res.pet.grew ? `Pozri, ako rastie! ${pet.name} sa má u teba dobre.` : `${pet.name} sa teší, že si čarovala!`);
+      await sleep(400);
     }
 
     // 3) weekly ice ball
@@ -347,7 +405,15 @@ export function render(root, params, go) {
     }
 
     // 4) new treasures
-    for (const u of pendingUnlocks) {
+    const newKeys = pendingUnlocks.filter((u) => u.kind === 'key').length + (res.newPiece ? 1 : 0);
+    if (newKeys) {
+      ov.innerHTML = '';
+      ov.append(h('div', { class: 'pet-show pop-in' }, '🗝️'.repeat(Math.min(newKeys, 4))));
+      sfx.magic();
+      await speak(newKeys === 1 ? 'Máš čarovný kľúč do pokladnice!' : 'Máš čarovné kľúče do pokladnice!');
+      await sleep(400);
+    }
+    for (const u of pendingUnlocks.filter((x) => x.kind !== 'key')) {
       ov.innerHTML = '';
       let show;
       if (u.kind === 'decor') show = h('div', { class: 'card pop-in', style: { width: '180px', fontSize: '110px' } }, u.item.emoji);

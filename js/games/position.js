@@ -25,7 +25,7 @@ const ROUNDS = 6;
 export default {
   id: 'position', kind: 'listen', title: 'Kde sa skrýva vločka?',
   async play(ctx) {
-    const words = WORDS[ctx.sound] || [];
+    const words = (WORDS[ctx.sound] || []).filter((w) => !w.cluster); // tr-, dr-: neither clearly start nor middle
     const avail = new Set(words.map((w) => w.pos));
     let allowed = (ctx.step < 4 ? ['i', 'f'] : ['i', 'm', 'f']).filter((p) => avail.has(p));
     if (allowed.length < 2) allowed = ['i', 'm', 'f'].filter((p) => avail.has(p));

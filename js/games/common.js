@@ -41,7 +41,8 @@ css('games-common', `
 .g-wobble{animation:g-wob .4s ease-in-out 2}
 `);
 
-const FALLBACK = { clock: '🕰️', door: '🚪', icicle: '🧊', bee: '🐝', snowman: '⛄', aurora: '🌌', bullfinch: '🐦', reindeer: '🦌', frost: '❄️' };
+const FALLBACK = { clock: '🕰️', door: '🚪', icicle: '🧊', bee: '🐝', snowman: '⛄', aurora: '🌌', bullfinch: '🐦', reindeer: '🦌', frost: '❄️',
+  dragon: '🐲', snake: '🐍', train: '🚂', bumblebee: '🐝', woodpecker: '🐦', kitten: '🐱', icebear: '🐻‍❄️', lantern: '🏮' };
 
 // Art element filling its container; falls back to an emoji if art is missing or throws
 export function pic(fn, fallback = '❄️', cls = '') {

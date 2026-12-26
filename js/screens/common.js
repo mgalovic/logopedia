@@ -1,6 +1,7 @@
 // Shared bits for screens
 import { h, frag, tap } from '../ui.js';
 import * as art from '../art.js';
+import { SOUNDS } from '../content.js';
 
 export function backdrop() {
   const el = h('div', { class: 'backdrop' });
@@ -37,4 +38,4 @@ export function artBox(svg, cls = '', fallback = '❄️') {
   return el;
 }
 
-export const FRIEND_OF = { t: 'clock', ť: 'door', c: 'icicle', s: 'frost', z: 'bee', š: 'snowman', ž: 'aurora', č: 'bullfinch' };
+export const FRIEND_OF = Object.fromEntries(Object.entries(SOUNDS).map(([k, s]) => [k, s.friend]));

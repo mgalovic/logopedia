@@ -166,6 +166,10 @@ export function avatar(cfg = state.profile.avatar, { pose = 'stand' } = {}) {
   const defs = `<defs>${lg(dg, [[0, mix(dressC, 0.45)], [1, dressC]])}${lg(hg, [[0, mix(hairC, 0.15)], [1, mix(hairC, -0.15)]])}`
     + (capeC ? lg(cg, [[0, mix(capeC, 0.2)], [1, mix(capeC, -0.15)]]) : '') + '</defs>';
   let s = defs + `<ellipse cx="100" cy="288" rx="52" ry="7" fill="${OL}" opacity=".15"/>`;
+  if (c.extra === 'wings') {
+    s += [-1, 1].map((d) => `<g transform="translate(100 0) scale(${d} 1)"><path d="M18 160 C40 100 92 92 94 126 C96 150 66 160 40 168 Z" fill="#d9f4ff" fill-opacity=".9" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><path d="M20 172 C56 168 86 184 74 208 C62 226 34 204 20 186 Z" fill="#ecdcff" fill-opacity=".9" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/></g>`).join('')
+      + sparkle(18, 122, 6, '#fff') + sparkle(182, 122, 6, '#fff');
+  }
   if (capeC) {
     s += `<path d="M70 142 Q100 132 130 142 L162 262 Q100 278 38 262 Z" fill="url(#${cg})" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`;
   }
@@ -199,6 +203,10 @@ export function avatar(cfg = state.profile.avatar, { pose = 'stand' } = {}) {
     + `<path d="M100 141 q-16 -2 -22 8 q12 8 22 -2 q10 10 22 2 q-6 -10 -22 -8 Z" fill="#fff" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>`;
   if (capeC) s += `<circle cx="100" cy="147" r="5" fill="#f2c14e" stroke="${OL}" stroke-width="2"/>`;
   s += poseArms(pose, mix(dressC, 0.1));
+  if (c.extra === 'wand') {
+    const [x, y] = pose === 'wave' ? [158, 106] : pose === 'cast' ? [156, 166] : [134, 196];
+    s += `<path d="M${x} ${y} l16 -34" stroke="${OL}" stroke-width="8" stroke-linecap="round"/><path d="M${x} ${y} l16 -34" stroke="#fff" stroke-width="4" stroke-linecap="round"/>` + star5(x + 19, y - 42, 14) + sparkle(x + 32, y - 62, 5, '#fff');
+  }
   // head
   s += `<rect x="92" y="130" width="16" height="14" fill="${SKIN}"/>`
     + `<circle cx="100" cy="96" r="50" fill="${SKIN}" stroke="${OL}" stroke-width="3.5"/>`
@@ -230,7 +238,27 @@ export function avatar(cfg = state.profile.avatar, { pose = 'stand' } = {}) {
       + `<circle cx="100" cy="${cy + 1}" r="3.5" fill="#f28bb3" stroke="${OL}" stroke-width="1.5"/>`
       + sparkle(112, cy - 12, 4, '#fff');
   }
+  if (c.crown === 'flowers') {
+    s += `<path d="M58 ${cy + 26} Q100 ${cy - 8} 142 ${cy + 26}" fill="none" stroke="#4fae6d" stroke-width="7" stroke-linecap="round"/>`
+      + [[62, 20, '#ff8fb1'], [80, 8, '#ffd36b'], [100, 3, '#ffffff'], [120, 8, '#b49af0'], [138, 20, '#ff8fb1']].map(([x, dy, col]) => {
+        let p = '';
+        for (let i = 0; i < 5; i++) { const a = (Math.PI * 2 * i) / 5; p += `<circle cx="${f(x + Math.cos(a) * 6)}" cy="${f(cy + dy + Math.sin(a) * 6)}" r="5" fill="${col}" stroke="${OL}" stroke-width="1.5"/>`; }
+        return p + `<circle cx="${x}" cy="${cy + dy}" r="4" fill="#f2c14e" stroke="${OL}" stroke-width="1.5"/>`;
+      }).join('');
+  } else if (c.crown === 'bow') {
+    s += `<path d="M100 ${cy + 2} L70 ${cy - 16} Q62 ${cy + 4} 72 ${cy + 20} Z M100 ${cy + 2} L130 ${cy - 16} Q138 ${cy + 4} 128 ${cy + 20} Z" fill="#ff6fa3" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><circle cx="100" cy="${cy + 2}" r="9" fill="#ff9dc2" stroke="${OL}" stroke-width="3"/>`;
+  } else if (c.crown === 'ears') {
+    s += [-1, 1].map((d) => `<g transform="rotate(${d * 12} ${100 + d * 22} ${cy + 14})"><ellipse cx="${100 + d * 22}" cy="${cy - 18}" rx="12" ry="33" fill="#fff" stroke="${OL}" stroke-width="3"/><ellipse cx="${100 + d * 22}" cy="${cy - 16}" rx="5.5" ry="22" fill="#ffb3cb"/></g>`).join('');
+  }
   s += face(100, 106, 1.05, 'happy', { gap: 21, mouth: 18 });
+  if (c.extra === 'glasses') {
+    s += star5(79, 107, 21, '#ffe9f3', '#d83a86', 4).replace('fill="#ffe9f3"', 'fill="#ffb3d6" fill-opacity=".45"') + star5(121, 107, 21, '#ffe9f3', '#d83a86', 4).replace('fill="#ffe9f3"', 'fill="#ffb3d6" fill-opacity=".45"')
+      + `<path d="M94 103 h12" stroke="#d83a86" stroke-width="4" stroke-linecap="round"/>`;
+  }
+  if (c.extra === 'scarf') {
+    s += `<path d="M64 138 Q100 160 136 138 L138 152 Q100 176 62 152 Z" fill="#f2604f" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><path d="M116 156 L122 198 L140 194 L132 150 Z" fill="#f2604f" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`
+      + `<path d="M78 148 l3 12 M98 153 l1 12 M118 149 l-2 12 M120 176 l16 -3" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`;
+  }
   return wrap('0 0 200 300', s);
 }
 
@@ -354,6 +382,99 @@ const FRIENDS = {
     }
     return s;
   },
+  dragon(mood) {
+    const g = uid('dg');
+    return `<defs>${lg(g, [[0, '#8fe6c4'], [1, '#3fae8e']])}</defs>`
+      + `<path d="M48 96 C18 60 8 78 10 112 C24 104 30 112 36 126 Z M152 96 C182 60 192 78 190 112 C176 104 170 112 164 126 Z" fill="#b9a4f2" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`
+      + `<path d="M70 44 L62 16 L88 36 Z M130 44 L138 16 L112 36 Z" fill="#ffe08a" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`
+      + `<path d="M90 34 L100 14 L110 34 Z" fill="#b9a4f2" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`
+      + `<ellipse cx="100" cy="154" rx="46" ry="40" fill="url(#${g})" stroke="${OL}" stroke-width="3.5"/>`
+      + `<ellipse cx="100" cy="162" rx="28" ry="28" fill="#fff3c9" stroke="${OL}" stroke-width="2.5"/><path d="M76 152 h48 M74 164 h52 M78 176 h44" stroke="#e8cf86" stroke-width="2.5" stroke-linecap="round"/>`
+      + `<ellipse cx="100" cy="80" rx="54" ry="48" fill="url(#${g})" stroke="${OL}" stroke-width="3.5"/>`
+      + `<ellipse cx="100" cy="100" rx="38" ry="23" fill="#c6f5e1" stroke="${OL}" stroke-width="2.5"/>`
+      + `<ellipse cx="88" cy="90" rx="3.5" ry="2.6" fill="${OL}"/><ellipse cx="112" cy="90" rx="3.5" ry="2.6" fill="${OL}"/>`
+      + face(100, 70, 0.95, mood, { gap: 26, mouth: 34 })
+      + `<ellipse cx="76" cy="190" rx="16" ry="8" fill="#3fae8e" stroke="${OL}" stroke-width="3"/><ellipse cx="124" cy="190" rx="16" ry="8" fill="#3fae8e" stroke="${OL}" stroke-width="3"/>`
+      + sparkle(66, 54, 5, '#fff');
+  },
+  snake(mood) {
+    const g = uid('sn');
+    const body = 'M20 172 C40 140 62 196 88 170 C112 146 132 196 156 172 C184 142 150 118 124 128';
+    return `<defs>${lg(g, [[0, '#a6e8f7'], [1, '#58a9e8']])}</defs>`
+      + `<path d="${body}" fill="none" stroke="${OL}" stroke-width="33" stroke-linecap="round" stroke-linejoin="round"/>`
+      + `<path d="${body}" fill="none" stroke="#6cb9ee" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>`
+      + `<path d="${body}" fill="none" stroke="#e6f8ff" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 20"/>`
+      + `<ellipse cx="104" cy="82" rx="50" ry="44" fill="url(#${g})" stroke="${OL}" stroke-width="3.5"/>`
+      + `<path d="M70 62 Q82 46 100 46" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>`
+      + face(104, 80, 1, mood, { gap: 23, mouth: 17 })
+      + `<path d="M56 116 Q104 138 150 114 L152 126 Q104 150 54 128 Z" fill="#f28bb3" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`
+      + flake(104, 40, 8, OL, 4.5) + flake(104, 40, 8, '#fff', 2);
+  },
+  train(mood) {
+    const g = uid('tr');
+    const wheel = (x, r) => `<circle cx="${x}" cy="172" r="${r}" fill="#f2c14e" stroke="${OL}" stroke-width="3.5"/><circle cx="${x}" cy="172" r="${r / 3}" fill="#fff" stroke="${OL}" stroke-width="2"/>`;
+    return `<defs>${lg(g, [[0, '#8fb2f7'], [1, '#5170cf']])}</defs>`
+      + `<circle cx="146" cy="26" r="13" fill="#fff" opacity=".9"/><circle cx="124" cy="16" r="10" fill="#fff" opacity=".8"/><circle cx="104" cy="20" r="7" fill="#fff" opacity=".7"/>`
+      + `<path d="M136 74 L132 44 L166 44 L162 74 Z" fill="#e2463f" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><rect x="127" y="38" width="44" height="11" rx="5" fill="#fff" stroke="${OL}" stroke-width="3"/>`
+      + `<rect x="18" y="50" width="64" height="106" rx="8" fill="#e2463f" stroke="${OL}" stroke-width="3.5"/><rect x="30" y="64" width="40" height="34" rx="6" fill="#ffe7a3" stroke="${OL}" stroke-width="3"/>`
+      + `<path d="M10 52 Q50 26 92 52 Z" fill="#fff" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`
+      + `<rect x="72" y="72" width="112" height="84" rx="34" fill="url(#${g})" stroke="${OL}" stroke-width="3.5"/>`
+      + `<path d="M98 74 Q130 64 164 78" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`
+      + face(130, 108, 0.95, mood, { gap: 23, mouth: 16 })
+      + `<rect x="14" y="150" width="172" height="13" rx="6" fill="#3b4a8f" stroke="${OL}" stroke-width="3"/>`
+      + wheel(48, 19) + wheel(104, 15) + wheel(150, 15);
+  },
+  bumblebee(mood) {
+    const cp = uid('hb');
+    let fuzz = '';
+    for (let i = 0; i < 26; i++) { const a = (Math.PI * 2 * i) / 26; fuzz += `${i ? 'L' : 'M'}${f(100 + Math.cos(a) * 68)} ${f(116 + Math.sin(a) * 62)} L${f(100 + Math.cos(a + 0.12) * 60)} ${f(116 + Math.sin(a + 0.12) * 54)} `; }
+    return `<defs><clipPath id="${cp}"><path d="${fuzz}Z"/></clipPath></defs>`
+      + `<ellipse cx="42" cy="66" rx="34" ry="21" transform="rotate(-28 42 66)" fill="#eef9ff" fill-opacity=".75" stroke="#7fb8e6" stroke-width="3"/><ellipse cx="158" cy="66" rx="34" ry="21" transform="rotate(28 158 66)" fill="#eef9ff" fill-opacity=".75" stroke="#7fb8e6" stroke-width="3"/>`
+      + `<path d="M84 60 Q78 36 62 30 M116 60 Q122 36 138 30" fill="none" stroke="${OL}" stroke-width="4" stroke-linecap="round"/><circle cx="61" cy="29" r="6" fill="${OL}"/><circle cx="139" cy="29" r="6" fill="${OL}"/>`
+      + `<path d="${fuzz}Z" fill="#ffcf4d"/><g clip-path="url(#${cp})"><rect x="20" y="132" width="160" height="18" fill="#4a3b52"/><rect x="20" y="164" width="160" height="18" fill="#fff"/></g>`
+      + `<path d="${fuzz}Z" fill="none" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`
+      + face(100, 98, 1.05, mood, { gap: 25, mouth: 17 });
+  },
+  woodpecker(mood) {
+    return `<path d="M150 6 h34 v190 h-34 Z" fill="#a9744f" stroke="${OL}" stroke-width="3.5"/><path d="M160 30 v30 M172 80 v34 M162 140 v32" stroke="#7d5236" stroke-width="3" stroke-linecap="round"/>`
+      + `<path d="M58 160 L40 196 L82 178 Z" fill="#2d2f45" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`
+      + `<ellipse cx="84" cy="130" rx="46" ry="54" fill="#fff" stroke="${OL}" stroke-width="3.5"/><path d="M46 104 Q34 150 60 174 Q74 140 62 102 Z" fill="#2d2f45" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><path d="M46 134 h16 M48 150 h16" stroke="#fff" stroke-width="4"/>`
+      + `<path d="M54 44 Q60 6 98 14 Q84 24 104 30 Q120 36 118 52 Z" fill="#e2463f" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`
+      + `<circle cx="86" cy="72" r="40" fill="#fff" stroke="${OL}" stroke-width="3.5"/>`
+      + face(82, 70, 0.8, mood, { gap: 20, mouthStyle: 'none' })
+      + `<path d="M98 78 L150 86 L98 94 Q90 86 98 78 Z" fill="#f2a93c" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`
+      + `<path d="M110 160 L150 156 M108 170 L150 170" stroke="#f08a3c" stroke-width="5" stroke-linecap="round"/>`;
+  },
+  kitten(mood) {
+    const g = uid('kt');
+    return `<defs>${lg(g, [[0, '#ffe1bd'], [1, '#f7b77c']])}</defs>`
+      + `<path d="M150 170 C190 170 186 118 166 122" fill="none" stroke="${OL}" stroke-width="19" stroke-linecap="round"/><path d="M150 170 C190 170 186 118 166 122" fill="none" stroke="#f7b77c" stroke-width="12" stroke-linecap="round"/>`
+      + `<ellipse cx="100" cy="158" rx="46" ry="36" fill="url(#${g})" stroke="${OL}" stroke-width="3.5"/><ellipse cx="100" cy="166" rx="24" ry="22" fill="#fff"/>`
+      + `<path d="M50 66 L48 16 L86 42 Z M150 66 L152 16 L114 42 Z" fill="url(#${g})" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/><path d="M58 50 L57 30 L74 42 Z M142 50 L143 30 L126 42 Z" fill="#ff9db8"/>`
+      + `<ellipse cx="100" cy="84" rx="58" ry="50" fill="url(#${g})" stroke="${OL}" stroke-width="3.5"/><path d="M100 36 v18 M86 38 v13 M114 38 v13" stroke="#e08f4c" stroke-width="5" stroke-linecap="round"/>`
+      + `<path d="M20 88 L48 92 M22 106 L48 102 M180 88 L152 92 M178 106 L152 102" stroke="${OL}" stroke-width="2.5" stroke-linecap="round"/>`
+      + face(100, 82, 1.05, mood, { gap: 25, mouth: 23 }) + `<path d="M94 93 h12 l-6 7 Z" fill="#ff7fa5" stroke="${OL}" stroke-width="2" stroke-linejoin="round"/>`
+      + `<ellipse cx="78" cy="190" rx="14" ry="8" fill="#fff" stroke="${OL}" stroke-width="3"/><ellipse cx="122" cy="190" rx="14" ry="8" fill="#fff" stroke="${OL}" stroke-width="3"/>`;
+  },
+  icebear(mood) {
+    const g = uid('ibr');
+    return `<defs>${rg(g, [[0, '#ffffff'], [0.7, '#f1f7ff'], [1, '#c9dcf4']], 0.4, 0.35, 0.75)}</defs>`
+      + `<circle cx="52" cy="44" r="18" fill="#f1f7ff" stroke="${OL}" stroke-width="3.5"/><circle cx="148" cy="44" r="18" fill="#f1f7ff" stroke="${OL}" stroke-width="3.5"/><circle cx="52" cy="46" r="8" fill="#f5b8c6"/><circle cx="148" cy="46" r="8" fill="#f5b8c6"/>`
+      + `<ellipse cx="100" cy="160" rx="52" ry="36" fill="url(#${g})" stroke="${OL}" stroke-width="3.5"/>`
+      + `<ellipse cx="100" cy="84" rx="60" ry="52" fill="url(#${g})" stroke="${OL}" stroke-width="3.5"/>`
+      + `<path d="M50 124 Q100 148 150 124 L152 138 Q100 164 48 138 Z" fill="#58c9a6" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/>`
+      + `<ellipse cx="100" cy="104" rx="28" ry="20" fill="#fff" stroke="${OL}" stroke-width="2.5"/>`
+      + face(100, 78, 1, mood, { gap: 25, mouth: 31 }) + `<ellipse cx="100" cy="95" rx="9" ry="6.5" fill="${OL}"/>`
+      + `<ellipse cx="72" cy="192" rx="18" ry="8" fill="#fff" stroke="${OL}" stroke-width="3"/><ellipse cx="128" cy="192" rx="18" ry="8" fill="#fff" stroke="${OL}" stroke-width="3"/>`;
+  },
+  lantern(mood) {
+    const g = uid('ln');
+    return `<defs>${rg(g, [[0, '#fff8d6'], [1, '#ffc95c']])}</defs>`
+      + `<circle cx="100" cy="112" r="88" fill="#ffe7a3" opacity=".3"/><path d="M72 40 Q100 -4 128 40" fill="none" stroke="${OL}" stroke-width="6"/>`
+      + `<path d="M54 62 L72 36 H128 L146 62 Z" fill="#6c7fd6" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`
+      + `<rect x="50" y="62" width="100" height="104" rx="14" fill="url(#${g})" stroke="${OL}" stroke-width="3.5"/><rect x="42" y="164" width="116" height="20" rx="8" fill="#6c7fd6" stroke="${OL}" stroke-width="3.5"/>`
+      + face(100, 108, 1, mood, { gap: 23, mouth: 18 });
+  },
   reindeer(mood) {
     const g = uid('rg');
     const antler = (m) => {
@@ -440,6 +561,9 @@ export function palace(level = 0) {
     s += `<path d="M0 90 C150 26 300 126 450 66 S700 26 800 76 L800 118 C650 66 520 156 380 106 S120 76 0 128 Z" fill="url(#${aur})" opacity=".45"/>`
       + `<path d="M0 140 C180 80 320 160 480 110 S700 90 800 130" fill="none" stroke="url(#${aur})" stroke-width="10" opacity=".35" stroke-linecap="round"/>`;
   }
+  if (has(22)) s += ['#ff8a8a', '#ffc56b', '#fff08a', '#8fe6a8', '#8fc8ff', '#c3a4f5'].map((c, i) => `<path d="M${40 + i * 11} 400 A${360 - i * 11} ${330 - i * 11} 0 0 1 ${760 - i * 11} 400" fill="none" stroke="${c}" stroke-width="11" opacity=".6"/>`).join('');
+  if (has(15)) s += turret(215, 392, 44, 220, 56);
+  if (has(16)) s += turret(585, 392, 44, 220, 56);
   if (has(14)) s += firework(160, 96, 40, '#ffd36b') + firework(640, 76, 46, '#ff9fd0') + firework(520, 160, 28, '#7ff0d8') + firework(270, 170, 24, '#b8a6ff');
   if (has(6)) {
     s += turret(400, 305, 78, 195, 84) + win(400, 214);
@@ -519,6 +643,21 @@ export function palace(level = 0) {
       + `<path d="M659 462 C640 446 642 428 652 428 C658 428 659 434 659 438 C659 434 660 428 666 428 C676 428 678 446 659 462 Z" fill="#bfe9ff" stroke="${OL}" stroke-width="2.5" stroke-linejoin="round"/>`
       + sparkle(668, 434, 4, '#fff');
   }
+  // ---- second season (15–28) ----
+  const emo = (e, x, y, size) => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle">${e}</text>`;
+  if (has(18)) s += pine(300, 442, 0.95) + star5(300, 368, 10, '#ffd84e', OL, 2.5)
+    + [[290, 404, '#ff6f91'], [308, 400, '#ffd36b'], [286, 426, '#7ff0d8'], [304, 422, '#b49af0'], [318, 434, '#ff6f91']].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`).join('');
+  if (has(17)) s += `<path d="M112 176 L122 206 M148 176 L138 206" stroke="${OL}" stroke-width="2"/><rect x="118" y="204" width="24" height="17" rx="4" fill="#c98f6b" stroke="${OL}" stroke-width="2.5"/>`
+    + `<path d="M130 100 C88 100 88 150 112 178 H148 C172 150 172 100 130 100 Z" fill="#ff8fb1" stroke="${OL}" stroke-width="3"/><path d="M130 100 C116 112 114 154 122 178 H138 C146 154 144 112 130 100 Z" fill="#fff" stroke="${OL}" stroke-width="2"/>`;
+  if (has(19)) s += emo('🎠', 552, 446, 56);
+  if (has(20)) s += emo('⛲', 440, 492, 50);
+  if (has(21)) s += emo('🦢', 182, 474, 34) + emo('🦢', 238, 472, 28);
+  if (has(23)) s += emo('🚂', 380, 494, 38) + emo('🎄', 58, 494, 44);
+  if (has(24)) s += emo('🐉', 556, 186, 54);
+  if (has(25)) s += emo('🎡', 752, 392, 78);
+  if (has(26)) s += `<path d="M478 270 C540 270 500 350 580 400 S640 440 676 440" fill="none" stroke="${OL}" stroke-width="22" stroke-linecap="round"/><path d="M478 270 C540 270 500 350 580 400 S640 440 676 440" fill="none" stroke="#bfe9ff" stroke-width="15" stroke-linecap="round"/><path d="M478 268 C540 268 500 348 580 397" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/>`;
+  if (has(27)) s += `<rect x="92" y="428" width="52" height="38" rx="4" fill="#b8723f" stroke="${OL}" stroke-width="3"/><path d="M82 432 L118 398 L154 432 Z" fill="#8c4f28" stroke="${OL}" stroke-width="3" stroke-linejoin="round"/><path d="M82 432 q9 10 18 0 q9 10 18 0 q9 10 18 0 q9 10 18 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M111 466 v-16 a7 7 0 0 1 14 0 v16 Z" fill="#ffd36b" stroke="${OL}" stroke-width="2"/><circle cx="103" cy="444" r="4" fill="#ff6f91"/><circle cx="134" cy="444" r="4" fill="#7ff0d8"/>`;
+  if (has(28)) s += [[70, 40], [230, 60], [470, 40], [700, 50]].map(([x, y]) => `<path d="M${x} ${y} l-54 -26" stroke="#fff3b0" stroke-width="6" stroke-linecap="round" opacity=".7"/>` + star5(x, y, 13, '#ffd84e', OL, 2.5)).join('');
   if (has(14)) s += sparkle(90, 300, 7, '#fff') + sparkle(720, 260, 8, '#fff') + sparkle(310, 230, 5, '#fff') + sparkle(500, 250, 6, '#fff');
   return wrap('0 0 800 500', s);
 }
@@ -597,7 +736,7 @@ export function crystal(fill = 0) {
 }
 
 // ---------- mouth (tongue cue) ----------
-export function mouth({ teeth = 'closed', tongue = 'up' } = {}) {
+export function mouth({ teeth = 'closed', tongue = 'up', smile = false } = {}) {
   const open = teeth === 'open';
   const ry = open ? 66 : 56, iry = open ? 50 : 40;
   const cp = uid('mc'), tg = uid('mt');
@@ -624,6 +763,16 @@ export function mouth({ teeth = 'closed', tongue = 'up' } = {}) {
     // "x-ray" tongue tip behind the upper teeth (the ice wall)
     s += `<g clip-path="url(#${cp})"><path d="M108 ${bite + 2} Q108 ${upTop + 4} 150 ${upTop + 2} Q192 ${upTop + 4} 192 ${bite + 2}" fill="#ff8aa8" fill-opacity=".42" stroke="#e0607f" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/></g>`
       + sparkle(150, upTop + 16, 8, '#fff', 'opacity=".95"');
+  }
+  if (tongue === 'down') {
+    // tongue tip resting behind the lower teeth
+    s += `<g clip-path="url(#${cp})"><path d="M108 ${lowTop + 2} Q108 ${lowBot - 4} 150 ${lowBot - 2} Q192 ${lowBot - 4} 192 ${lowTop + 2}" fill="#ff8aa8" fill-opacity=".42" stroke="#e0607f" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/></g>`
+      + sparkle(150, lowBot - 16, 8, '#fff', 'opacity=".95"');
+  }
+  if (smile) {
+    // corners of the mouth pulled up and dimples: "big smile"
+    s += `<path d="M34 104 Q22 84 12 80 M266 104 Q278 84 288 80" fill="none" stroke="#ee8aa2" stroke-width="13" stroke-linecap="round"/>`
+      + `<path d="M8 66 Q0 84 12 100 M292 66 Q300 84 288 100" fill="none" stroke="${OL}" stroke-width="3.5" stroke-linecap="round"/>`;
   }
   if (tongue === 'out') {
     s += `<path d="M110 ${bite - 6} Q150 ${bite - 20} 190 ${bite - 6} Q196 ${bite + 46} 150 ${bite + 54} Q104 ${bite + 46} 110 ${bite - 6} Z" fill="#ff8aa8" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/>`

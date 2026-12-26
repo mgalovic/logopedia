@@ -32,7 +32,7 @@ export function render(root, params, go) {
   const lenChips = h('div', { class: 'chips' });
   const drawLen = () => {
     lenChips.innerHTML = '';
-    [[3, 'krátko (~5 min)'], [4, 'normálne (~8 min)'], [5, 'dlhšie (~10 min)']].forEach(([n, l]) => {
+    [[4, 'krátko (~8 min)'], [5, 'normálne (~10 min)'], [6, 'dlhšie (~12 min)']].forEach(([n, l]) => {
       const c = h('button', { class: `chip${s.sessionLength === n ? ' on' : ''}` }, l);
       tap(c, () => { s.sessionLength = n; drawLen(); }, { sound: false });
       lenChips.append(c);
@@ -67,9 +67,9 @@ export function render(root, params, go) {
     h('h1', {}, 'Vitajte v Ľadovom kráľovstve'),
     h('div', { class: 'box' },
       h('h3', {}, 'Pre dospelých'),
-      h('p', {}, 'Krátke denné hry (5–10 minút) na precvičovanie hlások. Dieťa hrá spolu s dospelým. ',
+      h('p', {}, 'Krátke denné hry (okolo 10 minút) na precvičovanie hlások. Dieťa hrá spolu s dospelým. ',
         h('b', {}, 'O správnosti rozhoduje vždy dospelý'), ' tlačidlami ✨ „Áno!“ a ↺ „Ešte raz“ vpravo dole.'),
-      h('p', {}, 'Áno dávajte len vtedy, keď jazýček zostal za hornými zúbkami. Keď si nie ste istí, dajte „Ešte raz“ – bez výčitiek, hra to podá hravo.'),
+      h('p', {}, 'Áno dávajte len vtedy, keď jazýček zostal doma za zúbkami (pri R: keď vzduch išiel stredom). Keď si nie ste istí, dajte „Ešte raz“ – bez výčitiek, hra to podá hravo.'),
       h('p', { class: 'small' }, 'Všetky údaje a nahrávky zostávajú len v tomto zariadení. Oblasť pre dospelých otvoríte podržaním ⚙️ vpravo hore na 2 sekundy.')),
     h('div', { class: 'box' },
       h('div', { class: 'field' }, h('label', {}, 'Meno dieťaťa'), name),
@@ -77,7 +77,7 @@ export function render(root, params, go) {
       h('p', { class: 'small' }, 'Dieťa si môže princeznú pomenovať samo.')),
     h('div', { class: 'box' },
       h('h3', {}, 'Ktoré hlásky precvičujeme?'),
-      h('p', { class: 'small' }, 'Odporúčané poradie (overiť s logopédkou): T → C → S → Z, potom Š → Ž → Č, potom Ť. Najlepšie jedna, nanajvýš dve naraz.'),
+      h('p', { class: 'small' }, 'Odporúčané poradie (overiť s logopédkou): T → C → S → Z, potom Š → Ž → Č, potom Ť → Ď → Ň → Ľ. R má vlastný postup a ako hlavná hláska zaberie asi polovicu hry.'),
       chips),
     h('div', { class: 'box' }, h('h3', {}, 'Dĺžka dennej hry'), lenChips),
     h('div', { class: 'box' }, h('h3', {}, 'Hlas'), test, voiceNote,

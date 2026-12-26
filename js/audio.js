@@ -110,6 +110,40 @@ RECIPES.z = { ok: { ...RECIPES.s.ok, voicing: 0.22 }, lisp: { ...RECIPES.s.lisp,
 RECIPES.ž = { ok: { ...RECIPES.š.ok, voicing: 0.22 }, lisp: { ...RECIPES.š.lisp, voicing: 0.22 } };
 RECIPES.c = RECIPES.s; RECIPES.č = RECIPES.š;
 
+// Tongue-tip trill: a voiced tone through vowel-like formants, interrupted about 25 times a second by the tongue
+function trill({ at = 0, dur = 1, start = true } = {}) {
+  const a = ac(); const t0 = a.currentTime + at;
+  const o = a.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(215, t0); o.frequency.linearRampToValueAtTime(190, t0 + dur);
+  const am = a.createGain(); am.gain.setValueAtTime(0, t0);
+  const T = 1 / 25;
+  for (let t = 0; t < dur - 0.02; t += T) {
+    am.gain.linearRampToValueAtTime(1, t0 + t + T * 0.35);
+    am.gain.setValueAtTime(1, t0 + t + T * 0.6);
+    am.gain.linearRampToValueAtTime(0.12, t0 + t + T * 0.95);
+  }
+  am.gain.linearRampToValueAtTime(0, t0 + dur);
+  for (const [freq, Q, gain] of [[480, 5, 0.9], [1400, 7, 0.5], [2300, 8, 0.28]]) {
+    const b = a.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = freq; b.Q.value = Q;
+    const g = a.createGain(); g.gain.value = gain;
+    o.connect(b).connect(g).connect(am);
+  }
+  am.connect(out()); o.start(t0); o.stop(t0 + dur + 0.05);
+  if (start) burst('t', 'ok', at);
+}
+const dTap = (at) => { noise({ at, dur: 0.05, filters: [{ type: 'bandpass', freq: 3200, Q: 0.8 }], gain: 0.3, attack: 0.002, release: 0.04, voicing: 0.4 }); };
+
+// Built-in models of the finger drills for r (used until a recording exists)
+async function playDrill(kind) {
+  if (kind === 'blow') { noise({ dur: 1.3, filters: [{ type: 'bandpass', freq: 900, Q: 0.6 }], gain: 0.4, attack: 0.15, release: 0.5 }); await sleep(1400); }
+  else if (kind === 't') await playSound('t', 'ok', { count: 3 });
+  else if (kind === 'd') { for (let i = 0; i < 3; i++) dTap(i * 0.34); await sleep(1150); }
+  else if (kind === 'drill') { dTap(0); dTap(0.2); dTap(0.38); trill({ at: 0.5, dur: 1, start: false }); await sleep(1650); }
+  else { trill({ dur: 1.2 }); await sleep(1350); }
+}
+// Sounds that cannot be synthesised convincingly are modelled by the voice, with a vowel
+const SPOKEN = { ď: 'ďo, ďo, ďo', ň: 'ňa, ňa, ňa', ľ: 'ľa, ľa, ľa', l: 'la, la, la' };
+
 function burst(sound, variant, at) {
   const ok = variant !== 'lisp';
   if (sound === 't' || sound === 'ť') {
@@ -125,6 +159,8 @@ function burst(sound, variant, at) {
 
 export async function playSound(sound, variant = 'ok', { dur = 1.1, count = 3 } = {}) {
   ac();
+  if (sound === 'r') { trill({ dur }); await sleep(dur * 1000 + 150); return; }
+  if (SPOKEN[sound]) { await speak(SPOKEN[sound], { rate: 0.75 }); return; }
   if (['t', 'ť', 'c', 'č'].includes(sound)) {
     for (let i = 0; i < count; i++) burst(sound, variant, i * 0.38);
     await sleep(count * 380 + 150);
@@ -290,12 +326,14 @@ export async function playModel(item, { variant = 'ok' } = {}) {
     if (b && await playBlob(b)) return true;
   }
   if (hasPublished(key) && await playPublished(key)) return true;
-  if (item.type === 'sound') { await playSound(item.sound, variant); return true; }
+  if (item.type === 'sound' && !(variant === 'lisp' && !SYNTH_LISP.has(item.sound))) { await playSound(item.sound, variant); return true; }
   if (variant === 'lisp') return false;
+  if (item.synth) { await playDrill(item.synth); return true; }
   await speak(item.text, { rate: item.type === 'syll' ? 0.75 : 0.85 });
   return true;
 }
-export const hasLispModel = (item) => item.type === 'sound' || hasRec(item.id + ':lisp') || hasPublished(item.id + ':lisp');
+const SYNTH_LISP = new Set(['t', 'ť', 'c', 'č', 's', 'z', 'š', 'ž']);
+export const hasLispModel = (item) => (item.type === 'sound' && SYNTH_LISP.has(item.sound)) || hasRec(item.id + ':lisp') || hasPublished(item.id + ':lisp');
 
 function recorderMime() {
   const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];

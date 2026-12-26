@@ -1,5 +1,5 @@
 // Persistent app state (localStorage, with in-memory fallback). Recordings live in IndexedDB (db.js).
-import { SOUNDS, SOUND_ORDER, WARDROBE, DECOR, MAX_STEP, stepAvailable } from './content.js';
+import { SOUNDS, SOUND_ORDER, WARDROBE, DECOR, MAX_STEP, stepAvailable, FLAKES_PER_KEY, PET_LEVELS } from './content.js';
 
 // Never change KEY or `v`: the saved progress on the devices lives under this key, and backups check v === 1.
 const KEY = 'ladove-kralovstvo-v1';
@@ -8,19 +8,26 @@ const KEY = 'ladove-kralovstvo-v1';
 export const NEXT_SOUND_AT = 4;
 // A mastered sound comes back as the day's sound about once in this many practice days.
 export const REVIEW_EVERY = 5;
+export const MAX_LENGTH = 7;
+const BASE_PALACE = 14; // pieces of the first season
+const GIFT_KEYS = 3;    // welcome gift when the treasury opens
 
 function defaults() {
   return {
     v: 1,
     setupDone: false,
-    profile: { name: '', avatar: { hair: 'brown', style: 'pigtails', dress: 'rose', cape: 'none', crown: 'none' } },
-    settings: { activeSounds: ['t'], sessionLength: 4, mode: 'together', mic: true, micSensitivity: 1, voiceURI: '', autoNext: true },
+    profile: { name: '', avatar: { hair: 'brown', style: 'pigtails', dress: 'rose', cape: 'none', crown: 'none', extra: 'none' }, avatar2: { hair: 'red', style: 'braid', dress: 'mint', cape: 'none', crown: 'none', extra: 'none' } },
+    // focusSound: gets about half of every adventure ('' = none); tongueSZ: where the tongue tip rests for s and z
+    settings: { activeSounds: ['t', 'r'], focusSound: 'r', tongueSZ: 'up', sessionLength: 5, mode: 'together', mic: true, micSensitivity: 1, voiceURI: '', autoNext: true },
     // per sound: { step, history, mastered?: date the top step was passed }
     progress: Object.fromEntries(Object.keys(SOUNDS).map((k) => [k, { step: 1, history: [] }])),
     attempts: [],
     flakes: 0,
     days: {},
     palace: 0,
+    palaceBase: BASE_PALACE, // palace days before the second season of pieces started
+    keys: GIFT_KEYS, keyFlakes: 0, owned: [], // treasury: magic keys, flakes towards the next key, bought items (gid)
+    pet: '', ride: '', petDays: {},           // companions; petDays: finished days together
     seen: { wardrobe: [], decor: [] },
     album: {},
     courtyard: [],
@@ -39,24 +46,29 @@ function load() {
   try { raw = localStorage.getItem(KEY); } catch { return d; }
   if (!raw) return d;
   try {
-    const s = JSON.parse(raw);
+    const merged = withDefaults(JSON.parse(raw));
     loaded = 'ok';
-    // shallow merge so new fields appear after updates
-    return {
-      ...d, ...s,
-      profile: { ...d.profile, ...s.profile, avatar: { ...d.profile.avatar, ...(s.profile?.avatar || {}) } },
-      settings: { ...d.settings, ...s.settings },
-      progress: { ...d.progress, ...s.progress },
-      seen: { ...d.seen, ...s.seen },
-      lastFocus: { ...(s.lastFocus || {}) },
-      flags: { ...(s.flags || {}) },
-    };
+    return merged;
   } catch {
     // Unreadable progress must never be lost: keep the original text under a rescue key before anything saves.
     loaded = 'failed';
     try { localStorage.setItem(`${KEY}-rescue-${Date.now()}`, raw); } catch { /* storage full */ }
     return d;
   }
+}
+
+// shallow merge so new fields appear after updates; everything saved wins over the defaults
+function withDefaults(s) {
+  const d = defaults();
+  return {
+    ...d, ...s,
+    profile: { ...d.profile, ...s.profile, avatar: { ...d.profile.avatar, ...(s.profile?.avatar || {}) }, avatar2: { ...d.profile.avatar2, ...(s.profile?.avatar2 || {}) } },
+    settings: { ...d.settings, ...s.settings },
+    progress: { ...d.progress, ...s.progress },
+    seen: { ...d.seen, ...s.seen },
+    lastFocus: { ...(s.lastFocus || {}) },
+    flags: { ...(s.flags || {}) },
+  };
 }
 
 export const state = load();
@@ -76,19 +88,48 @@ function migrate() {
       state.flags.nextSound = 1;
       save();
     }
+    if (!state.flags.focusR) {
+      backup('2026-12');
+      applyFocusR();
+      save();
+    }
   } catch (e) {
     console.error('migrate', e);
   }
 }
 
-export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private mode etc. */ }
+// Safety copy of the progress exactly as it was before an update
+function backup(tag) {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw && !localStorage.getItem(`${KEY}-backup-${tag}`)) localStorage.setItem(`${KEY}-backup-${tag}`, raw);
+  } catch { /* storage full: updates only add data, so they are safe without the copy */ }
 }
 
+// December 2026: r becomes the focus sound, sessions get one station longer, second season of rewards
+function applyFocusR() {
+  const s = state.settings;
+  if (!s.activeSounds.includes('r')) s.activeSounds = [...s.activeSounds, 'r'];
+  s.focusSound = 'r';
+  s.sessionLength = Math.min(MAX_LENGTH, (s.sessionLength || 4) + 1);
+  state.palaceBase = Math.max(BASE_PALACE, state.palace);
+  state.flags.focusR = 1;
+}
+
+export function save() {
+  const raw = JSON.stringify(state);
+  try { localStorage.setItem(KEY, raw); } catch {
+    // storage full: the live progress matters more than the oldest safety copy
+    try { localStorage.removeItem(`${KEY}-backup-2026-11`); localStorage.setItem(KEY, raw); } catch { /* private mode etc. */ }
+  }
+}
+
+// Restore from a backup file; files made before an update get the same one-time updates
 export function replaceState(obj) {
-  const fresh = defaults();
+  const fresh = withDefaults(obj);
   for (const k of Object.keys(state)) delete state[k];
-  Object.assign(state, fresh, obj);
+  Object.assign(state, fresh);
+  if (state.setupDone && !state.flags.focusR) applyFocusR();
   save();
 }
 
@@ -142,8 +183,11 @@ export function addFlakes(n) {
   const before = state.flakes;
   state.flakes += n;
   today().flakes += n;
+  const out = unlocksBetween(before, state.flakes);
+  state.keyFlakes += n;
+  while (state.keyFlakes >= FLAKES_PER_KEY) { state.keyFlakes -= FLAKES_PER_KEY; state.keys += 1; out.push({ kind: 'key' }); }
   save();
-  return unlocksBetween(before, state.flakes);
+  return out;
 }
 
 function unlocksBetween(a, b) {
@@ -154,16 +198,46 @@ function unlocksBetween(a, b) {
   for (const it of DECOR) if (it.unlockAt > a && it.unlockAt <= b) out.push({ kind: 'decor', item: it });
   return out;
 }
-export const isUnlocked = (item) => (item.unlockAt || 0) <= state.flakes;
+export const isUnlocked = (item) => (item.key ? state.owned.includes(item.gid) : (item.unlockAt || 0) <= state.flakes);
+
+// Treasury: open an item with magic keys. Returns true if it is now owned.
+export function buy(item) {
+  if (isUnlocked(item)) return true;
+  if (state.keys < item.key) return false;
+  state.keys -= item.key;
+  state.owned.push(item.gid);
+  save();
+  return true;
+}
+
+// Level of the companion pet: 0..3
+export function petLevel(id) {
+  const n = state.petDays[id] || 0;
+  return PET_LEVELS.reduce((l, [days], i) => (n >= days ? i : l), 0);
+}
+
+// Pieces shown in the palace: the second season starts counting from palaceBase, so its pieces still come one per day
+export function palaceLevel(days = state.palace) {
+  return days <= BASE_PALACE ? days : BASE_PALACE + Math.max(0, days - state.palaceBase);
+}
+
+// Where the tongue tip rests: 'up' behind the upper teeth, 'down' behind the lower teeth
+export const tongueOf = (k) => SOUNDS[k]?.tongue || state.settings.tongueSZ || 'up';
 
 // Called after a finished session. Returns { newPiece, ball }
 export function completeDay() {
   const t = today();
-  const res = { newPiece: false, ball: false };
+  const res = { newPiece: false, ball: false, pet: null };
   if (!t.done) {
     t.done = true;
     state.palace += 1;
     res.newPiece = true;
+    state.keys += 1;
+    if (state.pet) {
+      const before = petLevel(state.pet);
+      state.petDays[state.pet] = (state.petDays[state.pet] || 0) + 1;
+      res.pet = { id: state.pet, grew: petLevel(state.pet) > before };
+    }
     const wk = weekKey();
     if (weekDoneCount() >= 5 && !state.balls.includes(wk)) {
       state.balls.push(wk);
@@ -211,9 +285,12 @@ export function recordStepResult(sound, step, n, ok) {
 export function ensureNextSound() {
   const s = state.settings;
   if (s.autoNext === false) return null;
-  const learning = s.activeSounds.filter((k) => state.progress[k] && !state.progress[k].mastered);
+  // the focus sound has its own place in every session, so it neither blocks nor triggers the next sound
+  const others = s.activeSounds.filter((k) => state.progress[k] && k !== s.focusSound);
+  if (!others.length) return null;
+  const learning = others.filter((k) => !state.progress[k].mastered);
   if (learning.some((k) => state.progress[k].step < NEXT_SOUND_AT)) return null;
-  const next = SOUND_ORDER.find((k) => !s.activeSounds.includes(k) && !state.progress[k]?.mastered);
+  const next = SOUND_ORDER.find((k) => k !== 'r' && !s.activeSounds.includes(k) && !state.progress[k]?.mastered);
   if (!next) return null;
   s.activeSounds = [...s.activeSounds, next];
   save();

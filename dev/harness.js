@@ -27,12 +27,12 @@ try {
   if (!game) throw new Error('unknown game ' + id + ' – known: ' + Object.keys(GAMES).join(', '));
 
   // items like session.js would pick them
-  const pos = C.STEP_POS[step];
   let items;
   if (game.kind !== 'speak') items = [];
+  else if (id === 'middle') items = C.DRILLS.r.filter((d) => d.step === Math.min(2, step));
   else if (step <= 2) items = [C.soundItem(sound)];
   else if (step === 3) items = U.shuffle(C.SYLLABLES[sound]);
-  else if (pos) items = U.shuffle(C.wordsFor(sound, pos).length ? C.wordsFor(sound, pos) : C.WORDS[sound]);
+  else if (C.STEP_POS[step]) items = U.shuffle(C.stepAvailable(sound, step) ? C.wordsForStep(sound, step) : C.WORDS[sound]);
   else if (step === 7) items = C.SENTENCES[sound];
   else items = C.WORDS[sound];
 
@@ -65,7 +65,7 @@ try {
     listen: (item, ok) => console.log('LISTEN', item?.id, ok),
     reward: async (fromEl, n = 1) => { console.log('REWARD', n); flakes += n; await U.flyTo(fromEl, $('#crystal'), { n: Math.min(n, 3) }); $('#flakes').textContent = flakes; },
     praise: async () => { A.sfx.chime(); await say(U.pick(C.PRAISE)); },
-    again: async () => { A.sfx.soft(); await say(U.pick(C.AGAIN)); },
+    again: async () => { A.sfx.soft(); await say(U.pick(C.SOUNDS[sound].cue || C.AGAIN.up)); },
     mic: { start: () => (q.has('nomic') ? Promise.resolve(false) : mic.start()), get live() { return mic.live; }, subscribe: (fn) => mic.subscribe(fn), getStream: () => mic.getStream() },
     holdPad: (onChange) => U.holdPad(stage, onChange),
     signal: { aborted: false },

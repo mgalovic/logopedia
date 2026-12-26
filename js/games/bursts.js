@@ -1,6 +1,6 @@
 // Speaking, steps 1–2 for t/ť/c/č: each short burst (mic onset or tap pad) moves the scene one step.
 import { h, css, sleep, burst, sfx, art, pic, root, friendEl, soundInput, judgeItem, praiser, earButton, dots } from './common.js';
-import { soundItem } from '../content.js';
+import { SOUNDS, soundItem } from '../content.js';
 
 css('game-bursts', `
 .g-bursts .scene{position:relative;z-index:3;width:min(90vmin,640px);height:min(66vmin,470px);margin-bottom:5%}
@@ -34,6 +34,9 @@ const INTRO = {
   ť: 'Zaklop na dvere princeznej: ť, ť, ť. Pri každom klopnutí sa dvere pootvoria.',
   c: 'Cencúlik hrá na cencúľoch. Každé c zazvoní: c, c, c.',
   č: 'Hýľ Čvirik skáče ku kŕmidlu. Každé č je jeden skok.',
+  ď: 'Ďateľ Ďobko skáče za húseničkou. Každé ď je jeden skok: ď, ď, ď.',
+  ň: 'Mačiatko Ňamko skáče k mliečku. Každé ň je jeden skok: ň, ň, ň.',
+  ľ: 'Medvedík Ľadko skáče k rybke. Každé ľ je jeden skok: ľ, ľ, ľ.',
 };
 const GOAL = 3;
 
@@ -68,9 +71,10 @@ function scene(sound) {
       async finish() { for (let i = 0; i < GOAL; i++) { ics[i].classList.add('ring'); sfx.bell(i * 2); await sleep(220); ics[i].classList.remove('ring'); } },
     };
   }
-  // č
-  const bird = h('div', { class: 'bird', style: { left: '2%' } }, friendEl('bullfinch'));
-  sc.append(h('div', { class: 'branch' }), bird, h('div', { class: 'feeder' }, '🏠'));
+  // č, ď, ň, ľ: the friend hops along a branch to the goal
+  const AIM = { č: '🏠', ď: '🐛', ň: '🥛', ľ: '🐟' };
+  const bird = h('div', { class: 'bird', style: { left: '2%' } }, friendEl(SOUNDS[sound].friend));
+  sc.append(h('div', { class: 'branch' }), bird, h('div', { class: 'feeder' }, AIM[sound]));
   let k = 0;
   return {
     el: sc, hero: bird,
@@ -83,7 +87,7 @@ function scene(sound) {
 export default {
   id: 'bursts', kind: 'speak', title: 'Krátke kúzla',
   async play(ctx) {
-    const sound = ['t', 'ť', 'c', 'č'].includes(ctx.sound) ? ctx.sound : 'c';
+    const sound = INTRO[ctx.sound] ? ctx.sound : 'c';
     const el = root(ctx, 'g-bursts');
     const sc = scene(sound);
     const counts = h('div', { class: 'counts' }, ...Array.from({ length: GOAL }, () => h('span', {}, '❄️')));

@@ -1,5 +1,5 @@
 // Recording studio (runs locally via tools/studio.mjs). Records model voices once for all devices.
-import { SOUNDS, SOUND_ORDER, WORDS, SYLLABLES, SENTENCES, soundItem } from '../js/content.js';
+import { SOUNDS, SOUND_ORDER, WORDS, SYLLABLES, SENTENCES, DRILLS, soundItem } from '../js/content.js';
 
 const $ = (id) => document.getElementById(id);
 const h = (tag, props = {}, ...kids) => {
@@ -30,7 +30,8 @@ function slotsFor(k) {
   const add = (group, item, variant, hint) => out.push({ group, item, variant, key: item.id + (variant === 'lisp' ? ':lisp' : ''), hint });
   const snd = soundItem(k);
   add('Samotný zvuk', snd, 'ok', sndHint);
-  add('Samotný zvuk', snd, 'lisp', 'to isté, ale ZÁMERNE šušlavo – jazyk medzi zubami');
+  add('Samotný zvuk', snd, 'lisp', k === 'r' ? 'to isté, ale ZÁMERNE nesprávne – vzduch bokom (nepovinné)' : 'to isté, ale ZÁMERNE šušlavo – jazyk medzi zubami');
+  (DRILLS[k] || []).forEach((d) => add('Cvičenia s prstom', d, 'ok', d.say));
   SYLLABLES[k].forEach((y) => add('Slabiky', y, 'ok', 'pomaly a zreteľne'));
   WORDS[k].forEach((w) => add('Slová', w, 'ok', ''));
   SENTENCES[k].forEach((x) => add('Vety', x, 'ok', 'prirodzene, pomalšie tempo'));
