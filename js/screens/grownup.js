@@ -280,7 +280,7 @@ function help(main) {
   main.append(
     h('div', { class: 'box' }, h('h3', {}, 'Ako prebieha denná hra'),
       p('1) Rozcvička pre jazýček (cvičenia od logopédky). 2) Počúvanie – dieťa rozlišuje správny a šušlavý zvuk. 3–5) Čarovanie zvukmi: zvuk sám, slabiky, slová, vety – podľa stupňa.'),
-      p('Na konci sa naplní čarovný krištáľ, v zámku pribudne nová časť a princezná dá úlohu do bežného dňa. Po 5 dňoch v týždni je ľadový bál.')),
+      p('Na konci sa naplní čarovný krištáľ, niekedy príde odmena a princezná dá úlohu do bežného dňa. Po 5 dňoch v týždni je ľadový bál.')),
     h('div', { class: 'box' }, h('h3', {}, 'Ako hodnotiť'),
       p('✨ Áno – jazýček zostal doma za zúbkami a zvuk bol čistý. ↺ Ešte raz – jazýček vykukol alebo zvuk bol šušlavý. Pri pochybnostiach radšej „Ešte raz“.'),
       p('Chváľte snahu, nie dokonalosť. Hru kedykoľvek ukončíte podržaním ✕ vľavo hore. Zrkadlo 🪞 ukáže tvár – dieťa vidí, či jazýček zostáva vnútri.')),
@@ -293,7 +293,7 @@ function help(main) {
     h('div', { class: 'box' }, h('h3', {}, 'Poloha úst pri jednotlivých hláskach'),
       ...SOUND_ORDER.map((k) => h('p', {}, h('b', {}, `${SOUNDS[k].label} (jazyk ${tongueOf(k) === 'up' ? 'hore' : 'dole'}): `), SOUNDS[k].tip))),
     h('div', { class: 'box' }, h('h3', {}, 'Odmeny'),
-      p('Každých 20 vločiek a každý dokončený deň prinesú čarovný kľúč. V pokladnici 🎁 ním dieťa otvorí zvieratko, dopravný prostriedok, stavbu alebo oblečenie. Vybrané zvieratko rastie s každým dokončeným dňom. V zámku pribúda každý deň nová časť.')),
+      p('Za deň príde najviac jedna odmena a niektoré dni sú bez nej. Pri dennom cvičení sú to približne 2 – 3 kľúče a jedna nová časť zámku za týždeň, v náhodnom poradí. Za 5 dní po sebe je kľúč istý, potom za každých ďalších 7 dní bez prestávky. Ukazujú to hviezdičky na úvodnej obrazovke. V pokladnici 🎁 ním dieťa otvorí zvieratko, dopravný prostriedok, stavbu alebo oblečenie. Vybrané zvieratko rastie s každým dokončeným dňom.')),
     h('div', { class: 'box' }, h('h3', {}, 'Stupne (ostatné hlásky)'), ...STEPS.map((s) => h('p', {}, h('b', {}, `${s.n}. ${s.label}: `), s.hint))),
     h('div', { class: 'box' }, h('h3', {}, 'Nahrávacie štúdio (na počítači)'),
       p('Vzory sa najlepšie nahrajú raz na počítači v nahrávacom štúdiu (súbor tools/studio.command v priečinku aplikácie). Po kliknutí na „Zverejniť na web“ ich dostanú všetky zariadenia automaticky.'),

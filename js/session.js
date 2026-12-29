@@ -7,9 +7,10 @@ import {
   PALACE_PIECES, MISSIONS, PRAISE, AGAIN,
 } from './content.js';
 import { state, save, today, logAttempt, addFlakes, completeDay, recordStepResult, lastAccuracy, pickFocus, markFocus, palaceLevel, tongueOf } from './state.js';
+import { streakLeg } from './rewards.js';
 import { speak, stopSpeaking, onSpeak, playModel, sfx, hasLispModel } from './audio.js';
 import { mic } from './mic.js';
-import { backdrop, snowfall, artBox, FRIEND_OF } from './screens/common.js';
+import { backdrop, snowfall, artBox, streakStars, FRIEND_OF } from './screens/common.js';
 
 const WARMUPS = ['reindeer', 'snowball', 'window', 'bridgehold', 'gate'];
 const WARMUP_FRIEND = { reindeer: 'reindeer', snowball: 'snowman', window: 'frost', bridgehold: 'reindeer', gate: 'door' };
@@ -163,7 +164,6 @@ export function render(root, params, go) {
   const signal = { aborted: false };
   let abortResolve;
   const abortP = new Promise((r) => { abortResolve = r; });
-  const pendingUnlocks = [];
   const introduced = new Set();
 
   // ---- layout ----
@@ -242,7 +242,7 @@ export function render(root, params, go) {
       listen: (item, ok) => { if (!aborted) logAttempt({ sound: st.sound, step: 0, item: item?.id, ok, game: st.game }); },
       reward: async (fromEl, n = 1) => {
         if (aborted) return;
-        pendingUnlocks.push(...addFlakes(n));
+        addFlakes(n);
         await flyTo(fromEl, crystalEl, { n: Math.min(n, 5) });
       },
       praise: async () => { sfx.sparkle(); if (!aborted) await speak(pick(PRAISE)); },
@@ -352,7 +352,6 @@ export function render(root, params, go) {
   async function celebrate(sound) {
     mic.stop(); mirror?.stop();
     stage.innerHTML = '';
-    const wasDone = today().done;
     // 1) big spell
     const ov = h('div', { class: 'overlay' });
     const big = artBox(() => art.crystal(1), 'big-art pop-in glow');
@@ -362,10 +361,26 @@ export function render(root, params, go) {
     burst(big, { n: 20, emoji: '✨', spread: 320 });
     await sleep(500);
 
-    // 2) palace grows
+    // 2) a friendly look back at the day
     const res = completeDay();
+    const { treat } = res;
     ov.innerHTML = '';
-    if (res.newPiece) {
+    const pet = res.pet && PETS.find((p) => p.id === res.pet.id);
+    if (!res.first) {
+      ov.append(artBox(() => art.princess({ pose: 'wave' }), 'big-art pop-in'));
+      await speak('Dnes si čarovala ešte raz. Si úžasná!');
+    } else if (pet) {
+      // companion pet: one more day together (growing is only celebrated on days without a treat)
+      const grew = res.pet.grew && treat === 'none';
+      ov.append(h('div', { class: 'pet-show pop-in' }, pet.emoji));
+      if (grew) { sfx.fanfare(); burst(ov, { n: 24, emoji: '💖', spread: 260 }); } else { sfx.sparkle(); burst(ov, { n: 10, emoji: '💖', spread: 180 }); }
+      await speak(grew ? `Pozri, ako rastie! ${pet.name} sa má u teba dobre.` : `${pet.name} sa teší, že si čarovala!`);
+      await sleep(400);
+    }
+
+    // 3) at most one treat a day (completeDay)
+    if (res.first) ov.innerHTML = '';
+    if (treat === 'building') {
       const lvl = palaceLevel();
       const pal = artBox(() => art.palace(palaceLevel(state.palace - 1)), 'big-art pop-in');
       ov.append(pal);
@@ -375,46 +390,26 @@ export function render(root, params, go) {
       const piece = PALACE_PIECES[lvl - 1];
       await speak(piece ? `Pozri! V zámku pribudlo: ${piece}!` : 'Zámok žiari ešte krajšie!');
       await sleep(700);
-    } else if (wasDone) {
-      ov.append(artBox(() => art.princess({ pose: 'wave' }), 'big-art pop-in'));
-      await speak('Dnes si čarovala ešte raz. Si úžasná!');
-    }
-
-    // companion pet: one more day together
-    const pet = res.pet && PETS.find((p) => p.id === res.pet.id);
-    if (pet) {
-      ov.innerHTML = '';
-      ov.append(h('div', { class: 'pet-show pop-in' }, pet.emoji));
-      if (res.pet.grew) { sfx.fanfare(); burst(ov, { n: 24, emoji: '💖', spread: 260 }); } else { sfx.sparkle(); burst(ov, { n: 10, emoji: '💖', spread: 180 }); }
-      await speak(res.pet.grew ? `Pozri, ako rastie! ${pet.name} sa má u teba dobre.` : `${pet.name} sa teší, že si čarovala!`);
-      await sleep(400);
-    }
-
-    // 3) weekly ice ball
-    if (res.ball) {
-      ov.innerHTML = '';
+    } else if (treat === 'key' || treat === 'streak') {
+      const show = h('div', { class: 'pet-show pop-in' }, '🗝️');
+      ov.append(show);
+      if (treat === 'streak') { sfx.fanfare(); burst(show, { n: 30, emoji: '⭐', spread: 300 }); } else sfx.magic();
+      await speak(treat === 'streak'
+        ? `${res.streak} dní po sebe si čarovala! Za to máš čarovný kľúč do pokladnice!`
+        : 'Prekvapenie! Našla si čarovný kľúč do pokladnice!');
+      await sleep(500);
+    } else if (treat === 'ball') {
       const row = h('div', { class: 'row' },
         artBox(() => art.princess({ pose: 'cast' }), 'bob'),
         artBox(() => art.avatar(state.profile.avatar, { pose: 'wave' }), 'bob'));
       ov.append(row);
       sfx.fanfare();
       const fw = setInterval(() => burst({ x: Math.random() * innerWidth, y: Math.random() * innerHeight * 0.5 }, { n: 16, emoji: pick(['✨', '❄️', '💫', '⭐']), spread: 160 }), 500);
-      await speak('Tento týždeň si čarovala päť dní! Ideme na ľadový bál!');
+      await speak('Čarovala si päť dní v týždni! Ideme na ľadový bál!');
       await sleep(2500);
       clearInterval(fw);
-    }
-
-    // 4) new treasures
-    const newKeys = pendingUnlocks.filter((u) => u.kind === 'key').length + (res.newPiece ? 1 : 0);
-    if (newKeys) {
-      ov.innerHTML = '';
-      ov.append(h('div', { class: 'pet-show pop-in' }, '🗝️'.repeat(Math.min(newKeys, 4))));
-      sfx.magic();
-      await speak(newKeys === 1 ? 'Máš čarovný kľúč do pokladnice!' : 'Máš čarovné kľúče do pokladnice!');
-      await sleep(400);
-    }
-    for (const u of pendingUnlocks.filter((x) => x.kind !== 'key')) {
-      ov.innerHTML = '';
+    } else if (treat === 'small') {
+      const u = res.small;
       let show;
       if (u.kind === 'decor') show = h('div', { class: 'card pop-in', style: { width: '180px', fontSize: '110px' } }, u.item.emoji);
       else if (u.item.color) show = h('div', { class: 'pop-in', style: { width: '160px', height: '160px', borderRadius: '50%', background: u.item.color, boxShadow: '0 0 0 8px #fff, 0 0 40px #fff' } });
@@ -423,9 +418,17 @@ export function render(root, params, go) {
       sfx.sparkle();
       await speak(u.kind === 'decor' ? 'Máš novú ozdobu na nádvorie!' : 'Máš nový poklad do šatníka!');
       await sleep(400);
+    } else if (res.first) {
+      // no treat today: the stars show how close the streak key is
+      const { done, of } = streakLeg(res.streak);
+      const left = of - done;
+      ov.append(h('div', { class: 'streak big pop-in' }, ...streakStars(done, of)));
+      sfx.sparkle();
+      await speak(`Dnes si krásne čarovala! ${left === 1 ? 'Ešte jeden deň' : left < 5 ? `Ešte ${['', '', 'dva', 'tri', 'štyri'][left]} dni` : `Ešte ${left} dní`} po sebe a máš kľúč!`);
+      await sleep(500);
     }
 
-    // 5) real-life mission for the adult
+    // 4) real-life mission for the adult
     ov.innerHTML = '';
     if (mode === 'together') {
       const text = pick(MISSIONS).replaceAll('{s}', SOUNDS[sound].label);
@@ -439,7 +442,7 @@ export function render(root, params, go) {
     }
     const done = h('button', { class: 'big-btn pop-in', 'aria-label': 'Hotovo' }, '✓');
     ov.append(done);
-    tap(done, () => { finish(true); go('home', { celebrate: res.newPiece }); });
+    tap(done, () => { finish(true); go('home', { celebrate: treat === 'building' }); });
   }
 
   return () => { aborted = true; signal.aborted = true; finish(true); judge.destroy(); };

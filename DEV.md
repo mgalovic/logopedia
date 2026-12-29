@@ -77,9 +77,10 @@ Rules: no reading required for the child (speak everything with `ctx.say`), big 
 - **Day's sound:** `pickFocus()` picks the least recently practised sound still being learnt (`lastFocus`); mastered sounds come back about once in `REVIEW_EVERY` (5) practice days.
 - **Focus sound:** `settings.focusSound` (r) gets about half of the stations after the warm-up in every session (`buildSession()`); the other half goes to the day's sound from `pickFocus()`. The focus sound neither blocks nor triggers `ensureNextSound()`.
 - **r ladder:** `stepsFor('r')`, `DRILLS.r` (steps 1–2, game `middle`), `R_EASY` syllables, word tiers 4–6 (`wordsForStep`). `cluster` words are left out of the position game.
-- **Treasury:** `state.keys` (one per `FLAKES_PER_KEY` flakes and one per finished day) opens items with a `key` price; owned items are listed by `gid` in `state.owned`. The companion pet grows with `state.petDays`.
+- **Treasury:** `state.keys` opens items with a `key` price; owned items are listed by `gid` in `state.owned`. The companion pet grows with `state.petDays`.
+- **Rewards (`js/rewards.js`):** the first finished session of a day calls `completeDay()`, which hands out at most one treat: a streak key (5 days in a row, then every 7 more), the weekly ice ball, or a draw from a shuffled bag (1 palace part, 2 keys, 2 empty days). `state.gifts` holds the bag and the last 6 treats. Snowflakes only count practice and queue wardrobe items and decorations, which appear one at a time on empty days. Check changes with `node tools/simulate-rewards.mjs`.
 - **Content ids are album keys:** never rename or remove words, and append sentences only at the end.
-- **Saved data:** `KEY` and `v: 1` never change. New fields are merged in by `load()`. Migrations run once (`state.flags`) and first store a copy of the saved progress under `<KEY>-backup-2026-11` / `-2026-12`; unreadable data is kept under `<KEY>-rescue-<time>`.
+- **Saved data:** `KEY` and `v: 1` never change. New fields are merged in by `load()`. Migrations run once (`state.flags`) and first store a copy of the saved progress under `<KEY>-backup-2026-11` / `-2026-12` / `-2026-12-29`; unreadable data is kept under `<KEY>-rescue-<time>`.
 
 ## Recording studio (model voices for all devices)
 

@@ -176,6 +176,11 @@ input, select, textarea { font: inherit; -webkit-user-select: text; user-select:
 .week .day.done { background: rgba(255, 255, 255, .85); box-shadow: 0 0 12px rgba(191, 230, 255, .9); }
 .week .day.today { outline: 3px solid var(--gold); }
 .week .day.future { opacity: .45; }
+.paths { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.streak { display: flex; align-items: center; gap: 4px; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--glass); font: inherit; font-size: 22px; line-height: 1.2; color: #fff; }
+.streak i { font-style: normal; opacity: .3; }
+.streak i.on { opacity: 1; color: var(--gold); text-shadow: 0 0 10px var(--gold); }
+.streak.big { font-size: min(11vw, 84px); gap: 10px; padding: 12px 32px; }
 .flakes { display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; background: var(--glass); font-weight: 700; font-size: 22px; }
 .grownup-btn { position: relative; width: 58px; height: 58px; border-radius: 50%; background: var(--glass); font-size: 26px; display: grid; place-items: center; }
 .grownup-btn .ring { position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(var(--gold) calc(var(--p, 0) * 1turn), transparent 0); -webkit-mask: radial-gradient(circle, transparent 60%, #000 61%); mask: radial-gradient(circle, transparent 60%, #000 61%); }

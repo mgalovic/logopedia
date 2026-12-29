@@ -39,3 +39,7 @@ export function artBox(svg, cls = '', fallback = '❄️') {
 }
 
 export const FRIEND_OF = Object.fromEntries(Object.entries(SOUNDS).map(([k, s]) => [k, s.friend]));
+
+// Stars for the days of a streak, ending in the key they earn
+export const streakStars = (done, of) => [
+  ...Array.from({ length: of }, (_, i) => h('i', { class: i < done ? 'on' : '' }, '★')), h('span', {}, '🗝️')];

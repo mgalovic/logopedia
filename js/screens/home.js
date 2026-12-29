@@ -2,9 +2,10 @@
 import { h, frag, tap, hold, burst, sleep } from '../ui.js';
 import * as art from '../art.js';
 import { SOUNDS, PETS, RIDES, PET_LEVELS } from '../content.js';
-import { state, today, weekDays, palaceLevel, petLevel } from '../state.js';
+import { state, today, weekDays, palaceLevel, petLevel, streakDays } from '../state.js';
+import { streakLeg } from '../rewards.js';
 import { speak, playSound, sfx, onSpeak } from '../audio.js';
-import { backdrop, snowfall, artBox, FRIEND_OF } from './common.js';
+import { backdrop, snowfall, artBox, streakStars, FRIEND_OF } from './common.js';
 
 // friend positions in the sky / on the snow (percent of screen)
 const SPOTS = [
@@ -81,7 +82,13 @@ export function render(root, params, go) {
     class: `day${d.done ? ' done' : ''}${d.isToday ? ' today' : ''}${d.future ? ' future' : ''}`,
   }, d.done ? '❄️' : '')));
   const flakes = h('div', { class: 'flakes' }, '❄️', String(state.flakes));
-  root.append(h('div', { class: 'hud tl' }, week, flakes));
+  // stars towards the next streak key; a leg completed on an earlier day starts again empty
+  const streak = streakDays();
+  let leg = streakLeg(streak);
+  if (!t.done && leg.done === leg.of) leg = { ...streakLeg(streak + 1), done: 0 };
+  const stars = h('button', { class: 'streak', 'aria-label': `Dni po sebe: ${streak}` }, ...streakStars(leg.done, leg.of));
+  tap(stars, () => speak(`Keď čaruješ každý deň, hviezdičky sa naplnia a dostaneš kľúč.`));
+  root.append(h('div', { class: 'hud tl' }, h('div', { class: 'paths' }, week, stars), flakes));
 
   // top-right: grown-up area (press and hold 2 s)
   const gBtn = h('button', { class: 'grownup-btn', 'aria-label': 'Pre dospelých (podržať)' }, '⚙️', h('span', { class: 'ring' }));

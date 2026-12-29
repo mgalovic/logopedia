@@ -1,5 +1,6 @@
 // Persistent app state (localStorage, with in-memory fallback). Recordings live in IndexedDB (db.js).
-import { SOUNDS, SOUND_ORDER, WARDROBE, DECOR, MAX_STEP, stepAvailable, FLAKES_PER_KEY, PET_LEVELS } from './content.js';
+import { SOUNDS, SOUND_ORDER, WARDROBE, DECOR, MAX_STEP, stepAvailable, PET_LEVELS } from './content.js';
+import { newGifts, drawTreat } from './rewards.js';
 
 // Never change KEY or `v`: the saved progress on the devices lives under this key, and backups check v === 1.
 const KEY = 'ladove-kralovstvo-v1';
@@ -24,9 +25,10 @@ function defaults() {
     attempts: [],
     flakes: 0,
     days: {},
-    palace: 0,
+    palace: 0, // parts of the palace (until December 2026 one per finished day)
     palaceBase: BASE_PALACE, // palace days before the second season of pieces started
-    keys: GIFT_KEYS, keyFlakes: 0, owned: [], // treasury: magic keys, flakes towards the next key, bought items (gid)
+    keys: GIFT_KEYS, owned: [], // treasury: magic keys, bought items (gid)
+    gifts: newGifts(),          // rhythm of the treats (rewards.js)
     pet: '', ride: '', petDays: {},           // companions; petDays: finished days together
     seen: { wardrobe: [], decor: [] },
     album: {},
@@ -67,6 +69,8 @@ function withDefaults(s) {
     progress: { ...d.progress, ...s.progress },
     seen: { ...d.seen, ...s.seen },
     lastFocus: { ...(s.lastFocus || {}) },
+    // progress from before the calmer rewards: everything already open stays open; the last days brought plenty
+    gifts: s.gifts ? { ...d.gifts, ...s.gifts } : newGifts(s.flakes || 0, ['key', 'key', 'building']),
     flags: { ...(s.flags || {}) },
   };
 }
@@ -91,6 +95,11 @@ function migrate() {
     if (!state.flags.focusR) {
       backup('2026-12');
       applyFocusR();
+      save();
+    }
+    if (!state.flags.calmRewards) {
+      backup('2026-12-29');
+      state.flags.calmRewards = 1;
       save();
     }
   } catch (e) {
@@ -119,8 +128,10 @@ function applyFocusR() {
 export function save() {
   const raw = JSON.stringify(state);
   try { localStorage.setItem(KEY, raw); } catch {
-    // storage full: the live progress matters more than the oldest safety copy
-    try { localStorage.removeItem(`${KEY}-backup-2026-11`); localStorage.setItem(KEY, raw); } catch { /* private mode etc. */ }
+    // storage full: the live progress matters more than the older safety copies
+    for (const tag of ['2026-11', '2026-12']) {
+      try { localStorage.removeItem(`${KEY}-backup-${tag}`); localStorage.setItem(KEY, raw); return; } catch { /* try the next one */ }
+    }
   }
 }
 
@@ -169,6 +180,15 @@ export function weekDays() {
   return out;
 }
 export const weekDoneCount = () => weekDays().filter((d) => d.done).length;
+// Finished days in a row up to today; a day that is not finished yet does not break the streak
+export function streakDays() {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  if (!state.days[todayKey(d)]?.done) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (state.days[todayKey(d)]?.done) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 
 // ---- logging ----
 export function logAttempt({ sound, step, item, ok, game }) {
@@ -178,27 +198,23 @@ export function logAttempt({ sound, step, item, ok, game }) {
   save();
 }
 
-// Snowflakes; returns newly unlocked rewards [{kind, cat?, item}]
+// Snowflakes count the practice; treats are handed out once a day in completeDay()
 export function addFlakes(n) {
-  const before = state.flakes;
   state.flakes += n;
   today().flakes += n;
-  const out = unlocksBetween(before, state.flakes);
-  state.keyFlakes += n;
-  while (state.keyFlakes >= FLAKES_PER_KEY) { state.keyFlakes -= FLAKES_PER_KEY; state.keys += 1; out.push({ kind: 'key' }); }
   save();
-  return out;
 }
 
-function unlocksBetween(a, b) {
-  const out = [];
-  for (const [cat, items] of Object.entries(WARDROBE)) {
-    for (const it of items) if (it.unlockAt > a && it.unlockAt <= b) out.push({ kind: 'wardrobe', cat, item: it });
-  }
-  for (const it of DECOR) if (it.unlockAt > a && it.unlockAt <= b) out.push({ kind: 'decor', item: it });
-  return out;
+// Next wardrobe item or decoration that has been reached with snowflakes but not handed out yet: { kind, cat?, item } | null
+function nextSmall() {
+  const all = [
+    ...Object.entries(WARDROBE).flatMap(([cat, items]) => items.map((item) => ({ kind: 'wardrobe', cat, item }))),
+    ...DECOR.map((item) => ({ kind: 'decor', item })),
+  ];
+  return all.filter(({ item }) => item.unlockAt > state.gifts.opened && item.unlockAt <= state.flakes)
+    .sort((a, b) => a.item.unlockAt - b.item.unlockAt)[0] || null;
 }
-export const isUnlocked = (item) => (item.key ? state.owned.includes(item.gid) : (item.unlockAt || 0) <= state.flakes);
+export const isUnlocked = (item) => (item.key ? state.owned.includes(item.gid) : (item.unlockAt || 0) <= state.gifts.opened);
 
 // Treasury: open an item with magic keys. Returns true if it is now owned.
 export function buy(item) {
@@ -216,7 +232,7 @@ export function petLevel(id) {
   return PET_LEVELS.reduce((l, [days], i) => (n >= days ? i : l), 0);
 }
 
-// Pieces shown in the palace: the second season starts counting from palaceBase, so its pieces still come one per day
+// Pieces shown in the palace: the second season starts counting from palaceBase
 export function palaceLevel(days = state.palace) {
   return days <= BASE_PALACE ? days : BASE_PALACE + Math.max(0, days - state.palaceBase);
 }
@@ -224,25 +240,32 @@ export function palaceLevel(days = state.palace) {
 // Where the tongue tip rests: 'up' behind the upper teeth, 'down' behind the lower teeth
 export const tongueOf = (k) => SOUNDS[k]?.tongue || state.settings.tongueSZ || 'up';
 
-// Called after a finished session. Returns { newPiece, ball }
+// Called after a finished session. The first one of a day brings at most one treat:
+// { first, treat: 'key' | 'streak' | 'building' | 'ball' | 'small' | 'none', small, pet, streak }
 export function completeDay() {
   const t = today();
-  const res = { newPiece: false, ball: false, pet: null };
+  const res = { first: false, treat: 'none', small: null, pet: null, streak: 0 };
   if (!t.done) {
     t.done = true;
-    state.palace += 1;
-    res.newPiece = true;
-    state.keys += 1;
+    res.first = true;
+    res.streak = streakDays();
     if (state.pet) {
       const before = petLevel(state.pet);
       state.petDays[state.pet] = (state.petDays[state.pet] || 0) + 1;
       res.pet = { id: state.pet, grew: petLevel(state.pet) > before };
     }
+    // five days in a week earn the ice ball; it waits for a day without a streak key
     const wk = weekKey();
     if (weekDoneCount() >= 5 && !state.balls.includes(wk)) {
       state.balls.push(wk);
-      res.ball = true;
+      state.gifts.ball = wk;
     }
+    const small = nextSmall();
+    res.treat = drawTreat(state.gifts, { streak: res.streak, small: !!small });
+    if (res.treat === 'key' || res.treat === 'streak') state.keys += 1;
+    else if (res.treat === 'building') state.palace += 1;
+    else if (res.treat === 'ball') state.gifts.ball = '';
+    else if (res.treat === 'small') { state.gifts.opened = small.item.unlockAt; res.small = small; }
   }
   save();
   return res;

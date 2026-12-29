@@ -1,5 +1,5 @@
 // Offline support. Network first (fresh app and recordings when online), cache as fallback (offline).
-const CACHE = 'kralovstvo-v3';
+const CACHE = 'kralovstvo-v4';
 // all modules, so one version is always complete offline (saved progress is not in here: it lives in localStorage)
 const CORE = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg',
   'fonts/baloo2-latin.woff2', 'fonts/baloo2-latin-ext.woff2',
@@ -7,7 +7,7 @@ const CORE = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/
   'js/games/bursts.js', 'js/games/cage.js', 'js/games/common.js', 'js/games/echo.js', 'js/games/frozen.js',
   'js/games/gate.js', 'js/games/index.js', 'js/games/middle.js', 'js/games/position.js', 'js/games/realspell.js',
   'js/games/reindeer.js', 'js/games/sentences.js', 'js/games/snowball.js', 'js/games/sort.js', 'js/games/sustain.js',
-  'js/games/syllables.js', 'js/games/village.js', 'js/games/window.js', 'js/main.js', 'js/mic.js',
+  'js/games/syllables.js', 'js/games/village.js', 'js/games/window.js', 'js/main.js', 'js/mic.js', 'js/rewards.js',
   'js/screens/album.js', 'js/screens/common.js', 'js/screens/courtyard.js', 'js/screens/grownup.js', 'js/screens/home.js',
   'js/screens/setup.js', 'js/screens/treasury.js', 'js/screens/wardrobe.js', 'js/session.js', 'js/state.js',
   'js/ui.js'];

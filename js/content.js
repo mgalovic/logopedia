@@ -293,7 +293,6 @@ export const WARDROBE = {
 };
 
 // ---- Treasury: opened with magic keys (state.keys) ----
-export const FLAKES_PER_KEY = 20; // plus one key for every finished day
 export const PETS = [
   { id: 'puppy', emoji: '🐶', name: 'Šteniatko Bruno', key: 1 }, { id: 'kitten', emoji: '🐱', name: 'Mačiatko Micka', key: 1 },
   { id: 'bunny', emoji: '🐰', name: 'Zajačik Skočko', key: 1 }, { id: 'penguin', emoji: '🐧', name: 'Tučniak Trinko', key: 1 },
